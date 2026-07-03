@@ -67,16 +67,30 @@ class ApiClient {
 
   Map<String, dynamic> _decodeResponse(http.Response response) {
     final rawBody = response.body.trim();
-    final decoded = rawBody.isEmpty ? <String, dynamic>{} : jsonDecode(rawBody);
+    Map<String, dynamic> decoded;
+
+    try {
+      decoded = rawBody.isEmpty ? <String, dynamic>{} : jsonDecode(rawBody);
+    } catch (_) {
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        throw ApiClientException(
+          'El servidor ha retornat una resposta no válida (HTTP ${response.statusCode}). '
+          'Possiblement l\'endpoint no existeix.',
+          statusCode: response.statusCode,
+        );
+      }
+
+      decoded = <String, dynamic>{};
+    }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      var message = 'Error de connexió amb el servidor.';
+      var message = 'Error de connexió amb el servidor (HTTP ${response.statusCode}).';
 
-      if (decoded is Map && decoded['message'] is String) {
+      if (decoded['message'] is String) {
         message = decoded['message'] as String;
       }
 
-      if (decoded is Map && decoded['error'] is Map) {
+      if (decoded['error'] is Map) {
         final error = Map<String, dynamic>.from(decoded['error'] as Map);
         if (error['message'] is String) {
           message = error['message'] as String;
@@ -86,11 +100,7 @@ class ApiClient {
       throw ApiClientException(message, statusCode: response.statusCode);
     }
 
-    if (decoded is Map) {
-      return Map<String, dynamic>.from(decoded);
-    }
-
-    return {'data': decoded};
+    return decoded;
   }
 }
 

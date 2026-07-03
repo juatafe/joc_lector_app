@@ -99,7 +99,7 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
 
     if (!mounted) return;
 
-    if (classe.serverId.isEmpty) {
+    if (classe.serverId.isEmpty && classe.codi.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text(AppTexts.credencialsClasseLocal)),
       );

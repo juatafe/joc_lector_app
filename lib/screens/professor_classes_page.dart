@@ -22,6 +22,7 @@ class ProfessorClassesPage extends StatefulWidget {
 class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
   final List<ClasseLectora> _classes = [];
   bool _carregant = true;
+  bool _creantClasse = false;
   static const _maxAlumnesPerClasse = 40;
   static const _maxClassesPerProfessor = 10;
 
@@ -66,6 +67,7 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
 
   Future<void> _carregarClasses() async {
     var classes = await ClassesStorageService.carregarClasses();
+    final eliminades = await ClassesStorageService.carregarClassesEliminades();
 
     try {
       final classesServidor = await const DocentAuthService()
@@ -74,6 +76,12 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
       await ClassesStorageService.guardarClasses(classes);
     } catch (_) {
       // Si el servidor no respon, conservem les classes locals.
+    }
+
+    if (eliminades.isNotEmpty) {
+      classes = classes
+          .where((c) => !eliminades.contains(c.codi.trim().toUpperCase()))
+          .toList();
     }
 
     if (!mounted) return;
@@ -335,12 +343,62 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
       return;
     }
 
-    final centre = await CentreStorageService.carregarCentre();
-    final sessio = await AuthStorageService.carregarSessio();
-    final classeAmbVincle = novaClasse.copyWith(
-      centreId: centre?.id ?? '',
-      docentEmail: sessio?.email ?? '',
-    );
+    setState(() {
+      _creantClasse = true;
+    });
+
+    late final ClasseLectora classeAmbVincle;
+
+    try {
+      final centre = await CentreStorageService.carregarCentre();
+      final sessio = await AuthStorageService.carregarSessio();
+      final centreId = centre?.id.trim().isNotEmpty == true
+          ? centre!.id
+          : sessio?.centreId?.toString() ?? '';
+      final classeServidor = await const DocentAuthService().crearClasse(
+        nom: novaClasse.nom,
+        curs: novaClasse.curs,
+        nombreAlumnes: novaClasse.alumnes.length,
+        centreId: centreId,
+        codiLocal: novaClasse.codi,
+        alumnesPayload: novaClasse.alumnes
+            .map((a) => a.toJson())
+            .toList(),
+      );
+
+      classeAmbVincle = classeServidor.copyWith(
+        codi: classeServidor.codi.isNotEmpty
+            ? classeServidor.codi
+            : novaClasse.codi,
+        alumnes: classeServidor.alumnes.isNotEmpty
+            ? classeServidor.alumnes
+            : novaClasse.alumnes,
+        centreId: classeServidor.centreId.isNotEmpty
+            ? classeServidor.centreId
+            : centreId,
+        docentEmail: classeServidor.docentEmail.isNotEmpty
+            ? classeServidor.docentEmail
+            : sessio?.email ?? '',
+        dataCreacio: classeServidor.dataCreacio.isNotEmpty
+            ? classeServidor.dataCreacio
+            : DateTime.now().toIso8601String(),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
+      return;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _creantClasse = false;
+        });
+      }
+    }
+
+    if (!mounted) return;
 
     setState(() {
       _classes.add(classeAmbVincle);
@@ -353,7 +411,7 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '${AppTexts.classeCreada} ${novaClasse.alumnes.length} ${AppTexts.codisIndividuals}',
+          '${AppTexts.classeCreada} ${classeAmbVincle.totalAlumnes} ${AppTexts.codisIndividuals}',
         ),
       ),
     );
@@ -398,6 +456,17 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
     if (confirmar != true) {
       return;
     }
+
+    try {
+      await const DocentAuthService().eliminarClasse(
+        classeId: classe.serverId,
+        codiClasse: classe.codi,
+      );
+    } catch (_) {
+      // Si el servidor no suporta encara l'eliminació, esborrem localment.
+    }
+
+    await ClassesStorageService.marcarClasseEliminada(classe.codi);
 
     setState(() {
       _classes.removeAt(index);
@@ -546,9 +615,17 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
                             ),
                     ),
                     FilledButton.icon(
-                      onPressed: _crearClasse,
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text(AppTexts.crearClasse),
+                      onPressed: _creantClasse ? null : _crearClasse,
+                      icon: _creantClasse
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.add_rounded),
+                      label: Text(
+                        _creantClasse ? 'Creant...' : AppTexts.crearClasse,
+                      ),
                     ),
                   ],
                 ),

@@ -117,7 +117,10 @@ class DocentAuthService {
 
     final body = {
       if (classeIdNet.isNotEmpty) 'classe_id': classeIdNet,
+      if (classeIdNet.isNotEmpty) 'classeId': classeIdNet,
       if (classeIdNet.isNotEmpty) 'class_id': classeIdNet,
+      if (classeIdNet.isNotEmpty) 'server_id': classeIdNet,
+      if (classeIdNet.isNotEmpty) 'serverId': classeIdNet,
       if (codiNet.isNotEmpty) 'codi_classe': codiNet,
       if (codiNet.isNotEmpty) 'codi_acces': codiNet,
       if (codiNet.isNotEmpty) 'class_code': codiNet,
@@ -130,6 +133,61 @@ class DocentAuthService {
     );
 
     _ensureOk(data);
+  }
+
+  Future<ClasseLectora> crearClasse({
+    required String nom,
+    required String curs,
+    required int nombreAlumnes,
+    String centreId = '',
+    String codiLocal = '',
+    List<Map<String, dynamic>> alumnesPayload = const [],
+  }) async {
+    final nomNet = nom.trim();
+    final cursNet = curs.trim();
+    final centreNet = centreId.trim();
+    final codiNet = codiLocal.trim();
+
+    if (nomNet.isEmpty || cursNet.isEmpty || nombreAlumnes <= 0) {
+      throw const ApiClientException('Completa les dades de la classe.');
+    }
+
+    final sessio = await AuthStorageService.carregarSessio();
+    final token = sessio?.accessToken.trim() ?? '';
+
+    final data = await client.postJson(
+      '/joc_lector/api/docent/classes',
+      body: {
+        if (token.isNotEmpty) 'token_docent': token,
+        if (token.isNotEmpty) 'docent_token': token,
+        if (centreNet.isNotEmpty) 'centre_id': centreNet,
+        if (centreNet.isNotEmpty) 'centreId': centreNet,
+        if (codiNet.isNotEmpty) 'codi': codiNet,
+        if (codiNet.isNotEmpty) 'class_code': codiNet,
+        if (codiNet.isNotEmpty) 'codi_classe': codiNet,
+        'nom': nomNet,
+        'name': nomNet,
+        'curs_grup': cursNet,
+        'curs': cursNet,
+        'course': cursNet,
+        'nombre_alumnes': nombreAlumnes,
+        'alumne_count': nombreAlumnes,
+        'students_count': nombreAlumnes,
+        if (alumnesPayload.isNotEmpty) 'alumnes': alumnesPayload,
+        if (alumnesPayload.isNotEmpty) 'students': alumnesPayload,
+      },
+      autenticat: true,
+    );
+
+    final rawClasse =
+        _asMap(data['classe']) ?? _asMap(data['class']) ?? _asMap(data['data']);
+
+    if (rawClasse == null) {
+      _ensureOk(data);
+      throw const ApiClientException('El servidor no ha retornat la classe.');
+    }
+
+    return ClasseLectora.fromJson(rawClasse);
   }
 
   Future<List<ClasseLectora>> carregarClassesProfessor() async {
@@ -150,6 +208,38 @@ class DocentAuthService {
         .whereType<Map>()
         .map((item) => ClasseLectora.fromJson(Map<String, dynamic>.from(item)))
         .toList();
+  }
+
+  Future<void> eliminarClasse({
+    required String classeId,
+    String codiClasse = '',
+  }) async {
+    final classeIdNet = classeId.trim();
+    final codiNet = codiClasse.trim();
+
+    if (classeIdNet.isEmpty && codiNet.isEmpty) {
+      throw const ApiClientException('No s\'ha pogut identificar la classe.');
+    }
+
+    final body = <String, dynamic>{};
+    if (classeIdNet.isNotEmpty) {
+      body['classe_id'] = classeIdNet;
+      body['classeId'] = classeIdNet;
+      body['server_id'] = classeIdNet;
+      body['serverId'] = classeIdNet;
+    }
+    if (codiNet.isNotEmpty) {
+      body['codi_classe'] = codiNet;
+      body['codi_acces'] = codiNet;
+    }
+
+    final data = await client.postJson(
+      '/joc_lector/api/professor/classe/eliminar',
+      body: body,
+      autenticat: true,
+    );
+
+    _ensureOk(data);
   }
 
   void _validaEmail(String email) {
