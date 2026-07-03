@@ -1,0 +1,255 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../models/llibre.dart';
+import '../models/llibre_cataleg.dart';
+import '../models/odoo_sync.dart';
+import 'api_client.dart';
+import 'odoo_backend_config_service.dart';
+
+class OdooApiService {
+  OdooApiService({http.Client? httpClient})
+    : _httpClient = httpClient ?? http.Client();
+
+  final http.Client _httpClient;
+
+  Future<bool> health() async {
+    final data = await _post('/joc_lector/api/health');
+    await OdooBackendConfigService.marcarConnexioOk();
+
+    return data['ok'] as bool? ?? true;
+  }
+
+  Future<AccesAlumneOdoo> entrarClasse({
+    required String codiClasse,
+    required String appUid,
+    String nomVisible = '',
+    bool? privacyAccepted,
+    String? privacyVersion,
+  }) async {
+    final data = await _post(
+      '/joc_lector/api/alumne/entrar_classe',
+      body: {
+        'codi_classe': codiClasse.trim().toUpperCase(),
+        'app_uid': appUid,
+        if (nomVisible.trim().isNotEmpty) 'nom_visible': nomVisible.trim(),
+        if (privacyAccepted != null) 'privacyAccepted': privacyAccepted,
+        if (privacyAccepted != null) 'privacy_accepted': privacyAccepted,
+        if (privacyVersion != null && privacyVersion.trim().isNotEmpty)
+          'privacyVersion': privacyVersion.trim(),
+        if (privacyVersion != null && privacyVersion.trim().isNotEmpty)
+          'privacy_version': privacyVersion.trim(),
+      },
+    );
+
+    return AccesAlumneOdoo.fromJson(data);
+  }
+
+  Future<OdooSyncLecturesResult> sincronitzarLectures({
+    required String token,
+    required String appUid,
+    required List<Llibre> lectures,
+  }) async {
+    final data = await _post(
+      '/joc_lector/api/sync/lectures',
+      token: token,
+      body: {
+        'token': token,
+        'app_uid': appUid,
+        'lectures': lectures.map(_lecturaPayload).toList(),
+      },
+    );
+
+    return OdooSyncLecturesResult.fromJson(data);
+  }
+
+  Future<List<Llibre>> carregarPassaport({
+    required String token,
+    required String appUid,
+  }) async {
+    final data = await _post(
+      '/joc_lector/api/alumne/passaport',
+      token: token,
+      body: {'token': token, 'app_uid': appUid},
+    );
+
+    final rawLectures = data['lectures'] ?? data['passaport'] ?? const [];
+
+    if (rawLectures is! List) {
+      return const [];
+    }
+
+    return rawLectures
+        .whereType<Map>()
+        .map((item) => Llibre.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
+  Future<List<LlibreCataleg>> carregarCataleg() async {
+    final data = await _post('/joc_lector/api/cataleg');
+    final rawCataleg = data['cataleg'] ?? data['llibres'] ?? const [];
+
+    if (rawCataleg is! List) {
+      return const [];
+    }
+
+    return rawCataleg
+        .whereType<Map>()
+        .map((item) => LlibreCataleg.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
+  Future<OdooRankingMeu> carregarRankingMeu({
+    required String token,
+    required String appUid,
+  }) async {
+    final data = await _post(
+      '/joc_lector/api/alumne/ranking/meu',
+      token: token,
+      body: {'token': token, 'app_uid': appUid},
+    );
+
+    return OdooRankingMeu.fromJson(data);
+  }
+
+  Future<Map<String, dynamic>> importarPassaportAnterior({
+    required String token,
+    required String appUid,
+    String centre = '',
+    String anyAcademic = '',
+    required String codiImportacio,
+  }) {
+    final centreNet = centre.trim();
+    final anyNet = anyAcademic.trim();
+    final codiNet = codiImportacio.trim();
+
+    return _post(
+      '/joc_lector/api/alumne/importar_passaport',
+      token: token,
+      body: {
+        'token': token,
+        'app_uid': appUid,
+        if (centreNet.isNotEmpty) 'centre': centreNet,
+        if (centreNet.isNotEmpty) 'centre_codi': centreNet,
+        if (centreNet.isNotEmpty) 'codi_centre': centreNet,
+        if (anyNet.isNotEmpty) 'any_academic': anyNet,
+        if (anyNet.isNotEmpty) 'curs_academic': anyNet,
+        if (anyNet.isNotEmpty) 'academic_year': anyNet,
+        'codi_importacio': codiNet,
+        'codi': codiNet,
+        'import_code': codiNet,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> _post(
+    String path, {
+    Map<String, dynamic> body = const {},
+    String token = '',
+  }) async {
+    final state = await OdooBackendConfigService.carregar();
+    final base = state.baseUrl.trim();
+
+    if (base.isEmpty) {
+      throw const ApiClientException('No hi ha cap servidor Odoo configurat.');
+    }
+
+    final normalizedBase = base.endsWith('/')
+        ? base.substring(0, base.length - 1)
+        : base;
+    final normalizedPath = path.startsWith('/') ? path : '/$path';
+
+    final headers = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      if (token.trim().isNotEmpty) 'Authorization': 'Bearer ${token.trim()}',
+    };
+
+    final response = await _httpClient.post(
+      Uri.parse('$normalizedBase$normalizedPath'),
+      headers: headers,
+      body: jsonEncode(body),
+    );
+
+    final data = _decode(response);
+    await OdooBackendConfigService.marcarConnexioOk();
+
+    return data;
+  }
+
+  Map<String, dynamic> _decode(http.Response response) {
+    final rawBody = response.body.trim();
+    final decoded = rawBody.isEmpty ? <String, dynamic>{} : jsonDecode(rawBody);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      var message = 'Error de connexió amb Odoo.';
+
+      if (decoded is Map && decoded['message'] is String) {
+        message = decoded['message'] as String;
+      }
+
+      throw ApiClientException(message, statusCode: response.statusCode);
+    }
+
+    if (decoded is Map) {
+      return Map<String, dynamic>.from(decoded);
+    }
+
+    return {'data': decoded};
+  }
+
+  Map<String, dynamic> _lecturaPayload(Llibre lectura) {
+    return {
+      'clientUid': lectura.clientUid,
+      'serverId': lectura.serverId,
+      'llibreId': lectura.llibreId,
+      'isbn': lectura.isbn,
+      'titol': lectura.titol,
+      'autor': lectura.autor,
+      'estat': _estatServidor(lectura.estat),
+      'estatApp': _estatApp(lectura.estat),
+      'dataInici': lectura.dataInici,
+      'dataFi': lectura.dataFi,
+      'valoracio': lectura.valoracio,
+      'ressenya': lectura.ressenya,
+      'evidencia': {
+        'resum': lectura.evidenciaResum,
+        'escena': lectura.evidenciaEscena,
+        'personatge': lectura.evidenciaPersonatge,
+        'opinio': lectura.evidenciaOpinio,
+      },
+      'visiblePublicament': lectura.visiblePublicament,
+      'estatValidacio': lectura.validacio,
+      'updatedAt': lectura.dataActualitzacio,
+    };
+  }
+
+  String _estatServidor(String estat) {
+    switch (LlibreEstat.normalitzar(estat)) {
+      case LlibreEstat.llegint:
+        return 'reading';
+      case LlibreEstat.llegit:
+        return 'finished';
+      case LlibreEstat.abandonat:
+        return 'abandoned';
+      case LlibreEstat.perLlegir:
+      default:
+        return 'pending';
+    }
+  }
+
+  String _estatApp(String estat) {
+    switch (LlibreEstat.normalitzar(estat)) {
+      case LlibreEstat.llegint:
+        return 'llegint';
+      case LlibreEstat.llegit:
+        return 'acabat';
+      case LlibreEstat.abandonat:
+        return 'abandonat';
+      case LlibreEstat.perLlegir:
+      default:
+        return 'pendent';
+    }
+  }
+}

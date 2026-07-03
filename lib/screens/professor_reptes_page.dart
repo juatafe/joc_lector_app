@@ -1,0 +1,1695 @@
+import 'package:flutter/material.dart';
+
+import '../i18n/app_texts.dart';
+import '../models/classe_lectora.dart';
+import '../models/llibre.dart';
+import '../models/repte_lector.dart';
+import '../services/classes_storage_service.dart';
+import '../services/llibres_storage_service.dart';
+import '../services/reptes_storage_service.dart';
+import '../theme/joc_colors.dart';
+import '../widgets/joc_header.dart';
+import '../widgets/joc_page.dart';
+
+class ProfessorReptesPage extends StatefulWidget {
+  const ProfessorReptesPage({super.key, required this.codiClasse});
+
+  final String codiClasse;
+
+  @override
+  State<ProfessorReptesPage> createState() => _ProfessorReptesPageState();
+}
+
+class _ProfessorReptesPageState extends State<ProfessorReptesPage> {
+  List<RepteLector> _reptes = [];
+  bool _carregant = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarReptes();
+  }
+
+  Future<void> _carregarReptes() async {
+    final reptes = await ReptesStorageService.carregarReptesClasse(
+      widget.codiClasse,
+    );
+    if (!mounted) return;
+    setState(() {
+      _reptes = reptes;
+      _carregant = false;
+    });
+  }
+
+  String _generarId() {
+    return DateTime.now().millisecondsSinceEpoch.toString();
+  }
+
+  Future<void> _obrirCrearRepte() async {
+    final resultat = await showDialog<RepteLector>(
+      context: context,
+      builder: (_) => _DialogCrearRepte(
+        codiClasse: widget.codiClasse,
+        generarId: _generarId,
+      ),
+    );
+
+    if (resultat == null) return;
+
+    await ReptesStorageService.afegirRepte(resultat);
+    await _carregarReptes();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text(AppTexts.repteCreada)));
+  }
+
+  Future<void> _eliminarRepte(RepteLector repte) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text(AppTexts.eliminarRepte),
+        content: Text('${AppTexts.eliminarRepteConfirm}\n\n"${repte.titol}"'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(AppTexts.cancelar),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(AppTexts.eliminarRepte),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar != true) return;
+
+    await ReptesStorageService.eliminarRepte(repte.id);
+    await _carregarReptes();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text(AppTexts.repteEliminat)));
+  }
+
+  Future<void> _toggleActiu(RepteLector repte) async {
+    final actualitzat = repte.copyWith(actiu: !repte.actiu);
+    await ReptesStorageService.actualitzarRepte(actualitzat);
+    await _carregarReptes();
+  }
+
+  Future<ClasseLectora?> _carregarClasse() async {
+    final classes = await ClassesStorageService.carregarClasses();
+
+    for (final classe in classes) {
+      if (classe.codi == widget.codiClasse) {
+        return classe;
+      }
+    }
+
+    return null;
+  }
+
+  String _clauLlibre(Llibre llibre) {
+    if (llibre.llibreId.trim().isNotEmpty) {
+      return 'id:${llibre.llibreId.trim()}';
+    }
+
+    return [
+      llibre.codiAcces,
+      llibre.alumneId,
+      llibre.titol.trim().toLowerCase(),
+      llibre.autor.trim().toLowerCase(),
+      llibre.pagines,
+      llibre.dataAfegit,
+      llibre.dataActualitzacio,
+    ].join('|');
+  }
+
+  void _afegirLlibreSenseDuplicar(
+    List<Llibre> llibres,
+    Set<String> claus,
+    Llibre llibre,
+  ) {
+    final clau = _clauLlibre(llibre);
+
+    if (claus.add(clau)) {
+      llibres.add(llibre);
+    }
+  }
+
+  Future<List<Llibre>> _carregarLlibresClasse() async {
+    final llibres = <Llibre>[];
+    final claus = <String>{};
+    final classe = await _carregarClasse();
+
+    if (classe != null) {
+      for (final alumne in classe.alumnes) {
+        final llibresAlumne = await LlibresStorageService.carregarLlibres(
+          alumne.codiAcces,
+        );
+
+        for (final llibre in llibresAlumne) {
+          _afegirLlibreSenseDuplicar(
+            llibres,
+            claus,
+            llibre.copyWith(
+              codiClasse: widget.codiClasse,
+              alumneId: alumne.idLlista,
+              alumneEtiqueta: alumne.etiqueta,
+              codiAcces: alumne.codiAcces,
+            ),
+          );
+        }
+      }
+    }
+
+    final llibresAnticsClasse = await LlibresStorageService.carregarLlibres(
+      widget.codiClasse,
+    );
+
+    for (final llibre in llibresAnticsClasse) {
+      _afegirLlibreSenseDuplicar(llibres, claus, llibre);
+    }
+
+    return llibres;
+  }
+
+  Future<int> _calcularProgres(RepteLector repte) async {
+    final llibres = await _carregarLlibresClasse();
+
+    final validats = llibres
+        .where((l) => l.validacio == LlibreValidacio.validat)
+        .toList();
+
+    switch (repte.tipus) {
+      case TipusRepte.llibres:
+        return validats.length;
+      case TipusRepte.pagines:
+        return validats.fold<int>(0, (total, l) => total + l.pagines);
+      case TipusRepte.ressenyes:
+        return validats.where((l) => l.ressenya.trim().isNotEmpty).length;
+      case TipusRepte.periode:
+        return validats.length;
+      default:
+        return 0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return JocPage(
+      title: AppTexts.reptesTitle,
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _obrirCrearRepte,
+        backgroundColor: JocColors.green,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text(AppTexts.crearRepte),
+      ),
+      child: _carregant
+          ? const Center(child: CircularProgressIndicator())
+          : _reptes.isEmpty
+          ? Column(
+              children: [
+                const SizedBox(height: 40),
+                const JocHeader(
+                  icon: Icons.emoji_events_rounded,
+                  title: AppTexts.reptesTitle,
+                  subtitle: AppTexts.reptesBuits,
+                  compact: true,
+                ),
+              ],
+            )
+          : ListView(
+              children: [
+                const SizedBox(height: 8),
+                ..._reptes.map(
+                  (repte) => _TarjaRepte(
+                    repte: repte,
+                    onToggle: () => _toggleActiu(repte),
+                    onDelete: () => _eliminarRepte(repte),
+                    calcularProgres: () => _calcularProgres(repte),
+                  ),
+                ),
+                const SizedBox(height: 80),
+              ],
+            ),
+    );
+  }
+}
+
+class _TarjaRepte extends StatelessWidget {
+  const _TarjaRepte({
+    required this.repte,
+    required this.onToggle,
+    required this.onDelete,
+    required this.calcularProgres,
+  });
+
+  final RepteLector repte;
+  final VoidCallback onToggle;
+  final VoidCallback onDelete;
+  final Future<int> Function() calcularProgres;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorPrincipal = repte.actiu ? JocColors.green : JocColors.info;
+
+    return Card(
+      color: JocColors.card,
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: colorPrincipal.withValues(alpha: repte.actiu ? 0.30 : 0.15),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colorPrincipal.withValues(alpha: 0.12),
+                  ),
+                  child: Icon(
+                    _iconaTipus(repte.tipus),
+                    color: colorPrincipal,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        repte.titol,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                          color: repte.actiu
+                              ? JocColors.darkGreen
+                              : Colors.grey.shade600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        TipusRepte.label(repte.tipus),
+                        style: TextStyle(
+                          color: colorPrincipal,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  value: repte.actiu,
+                  onChanged: (_) => onToggle(),
+                  activeThumbColor: JocColors.green,
+                ),
+              ],
+            ),
+            if (repte.descripcio.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                repte.descripcio,
+                style: TextStyle(color: Colors.grey.shade700, height: 1.3),
+              ),
+            ],
+            if (_resumAvancat(repte).isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                _resumAvancat(repte),
+                style: const TextStyle(
+                  color: JocColors.darkGreen,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            FutureBuilder<int>(
+              future: calcularProgres(),
+              builder: (context, snapshot) {
+                final actual = snapshot.data ?? 0;
+                final objectiu = repte.objectiu;
+                final percentatge = objectiu > 0
+                    ? (actual / objectiu).clamp(0.0, 1.0)
+                    : 0.0;
+                final completat = actual >= objectiu && objectiu > 0;
+                final esAvancat = TipusRepte.esAvancat(repte.tipus);
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          completat
+                              ? Icons.check_circle_rounded
+                              : Icons.trending_up_rounded,
+                          color: completat ? JocColors.green : JocColors.info,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          completat
+                              ? '${AppTexts.completat} $actual/$objectiu ${TipusRepte.labelObjectiu(repte.tipus)}'
+                              : '$actual/$objectiu ${TipusRepte.labelObjectiu(repte.tipus)}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: completat
+                                ? JocColors.green
+                                : JocColors.darkGreen,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (esAvancat) ...[
+                      const SizedBox(height: 6),
+                      Chip(
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        label: const Text(
+                          AppTexts.configuracioAvancadaPendent,
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        avatar: const Icon(
+                          Icons.construction_rounded,
+                          size: 16,
+                        ),
+                        backgroundColor: JocColors.warning.withValues(
+                          alpha: 0.12,
+                        ),
+                        side: BorderSide(
+                          color: JocColors.warning.withValues(alpha: 0.35),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: percentatge.toDouble(),
+                        minHeight: 8,
+                        backgroundColor: Colors.grey.shade200,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          completat ? JocColors.green : JocColors.yellow,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            if (repte.dataFi.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(
+                    Icons.calendar_today_rounded,
+                    size: 14,
+                    color: Colors.grey.shade500,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Data límit: ${repte.dataFi}',
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                onPressed: onDelete,
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  color: Colors.grey.shade400,
+                  size: 20,
+                ),
+                tooltip: AppTexts.eliminarRepte,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  IconData _iconaTipus(String tipus) {
+    switch (tipus) {
+      case TipusRepte.llibres:
+        return Icons.menu_book_rounded;
+      case TipusRepte.pagines:
+        return Icons.description_rounded;
+      case TipusRepte.ressenyes:
+        return Icons.rate_review_rounded;
+      case TipusRepte.periode:
+        return Icons.calendar_month_rounded;
+      case TipusRepte.colleccio:
+        return Icons.collections_bookmark_rounded;
+      case TipusRepte.lecturesConcretes:
+        return Icons.bookmarks_rounded;
+      case TipusRepte.atrapaBandera:
+        return Icons.flag_rounded;
+      case TipusRepte.enigma:
+        return Icons.psychology_alt_rounded;
+      case TipusRepte.bingo:
+        return Icons.grid_view_rounded;
+      case TipusRepte.personalitzat:
+        return Icons.extension_rounded;
+      default:
+        return Icons.emoji_events_rounded;
+    }
+  }
+
+  String _resumAvancat(RepteLector repte) {
+    switch (repte.tipus) {
+      case TipusRepte.atrapaBandera:
+        return '${repte.fites.length} ${AppTexts.repteResumFites.toLowerCase()}';
+      case TipusRepte.bingo:
+        return '${AppTexts.repteCartoBingo}: ${repte.fites.length} ${AppTexts.repteResumCaselles.toLowerCase()}';
+      case TipusRepte.enigma:
+        return '1 ${TipusRepte.label(TipusRepte.enigma).toLowerCase()}';
+      case TipusRepte.colleccio:
+      case TipusRepte.lecturesConcretes:
+        return repte.etiquetesObjectiu.join(', ');
+      default:
+        return '';
+    }
+  }
+}
+
+class _DialogCrearRepte extends StatefulWidget {
+  const _DialogCrearRepte({required this.codiClasse, required this.generarId});
+
+  final String codiClasse;
+  final String Function() generarId;
+
+  @override
+  State<_DialogCrearRepte> createState() => _DialogCrearRepteState();
+}
+
+class _DialogCrearRepteState extends State<_DialogCrearRepte> {
+  final _formKey = GlobalKey<FormState>();
+  final _titolController = TextEditingController();
+  final _descripcioController = TextEditingController();
+  final _objectiuController = TextEditingController(text: '3');
+  final _etiquetesController = TextEditingController();
+  final _llibresObjectiuController = TextEditingController();
+  final _preguntaEnigmaController = TextEditingController();
+  final _respostaEnigmaController = TextEditingController();
+  final _justificacioEnigmaController = TextEditingController();
+  final _casellesBingoController = TextEditingController();
+  final _criteriPersonalitzatController = TextEditingController();
+  final _accioPersonalitzadaController = TextEditingController();
+  final _evidenciaPersonalitzadaController = TextEditingController();
+
+  int _pasActual = 0;
+  String _tipusSeleccionat = TipusRepte.llibres;
+  DateTime? _dataInici;
+  DateTime? _dataFi;
+  String _modeBingo = ModeCompletatRepte.linia;
+  String _condicioPeriode = ModeCompletatRepte.periodeLecturaRevisada;
+  String _modeColleccio = ModeCompletatRepte.totes;
+  String _modeLecturesConcretes = ModeCompletatRepte.totes;
+  final List<_FitaDraft> _fitesGimcana = [_FitaDraft()];
+  final List<TextEditingController> _bingoControllers = [];
+
+  @override
+  void dispose() {
+    _titolController.dispose();
+    _descripcioController.dispose();
+    _objectiuController.dispose();
+    _etiquetesController.dispose();
+    _llibresObjectiuController.dispose();
+    _preguntaEnigmaController.dispose();
+    _respostaEnigmaController.dispose();
+    _justificacioEnigmaController.dispose();
+    _casellesBingoController.dispose();
+    _criteriPersonalitzatController.dispose();
+    _accioPersonalitzadaController.dispose();
+    _evidenciaPersonalitzadaController.dispose();
+    for (final fita in _fitesGimcana) {
+      fita.dispose();
+    }
+    for (final controller in _bingoControllers) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _prepararBingo();
+  }
+
+  void _canviarTipus(String tipus) {
+    setState(() {
+      _tipusSeleccionat = tipus;
+      _etiquetesController.clear();
+      _llibresObjectiuController.clear();
+      _preguntaEnigmaController.clear();
+      _respostaEnigmaController.clear();
+      _justificacioEnigmaController.clear();
+      _casellesBingoController.clear();
+      _criteriPersonalitzatController.clear();
+      _accioPersonalitzadaController.clear();
+      _evidenciaPersonalitzadaController.clear();
+      for (final fita in _fitesGimcana) {
+        fita.dispose();
+      }
+      _fitesGimcana
+        ..clear()
+        ..add(_FitaDraft());
+      _modeBingo = ModeCompletatRepte.linia;
+      _condicioPeriode = ModeCompletatRepte.periodeLecturaRevisada;
+      _modeColleccio = ModeCompletatRepte.totes;
+      _modeLecturesConcretes = ModeCompletatRepte.totes;
+
+      if (tipus == TipusRepte.periode || tipus == TipusRepte.enigma) {
+        _objectiuController.text = '1';
+      } else if (tipus == TipusRepte.atrapaBandera) {
+        _objectiuController.text = '3';
+      } else if (tipus == TipusRepte.bingo) {
+        _objectiuController.text = '9';
+      } else {
+        _objectiuController.text = '3';
+      }
+    });
+  }
+
+  List<String> _separarValors(String text) {
+    return text
+        .split(',')
+        .map((valor) => valor.trim())
+        .where((valor) => valor.isNotEmpty)
+        .toList();
+  }
+
+  void _prepararBingo() {
+    if (_bingoControllers.isNotEmpty) {
+      return;
+    }
+
+    const casellesInicials = [
+      'Un còmic',
+      'Una autora',
+      'Un llibre en valencià',
+      'Un misteri',
+      'Una poesia',
+      'Un llibre curt',
+      'Un clàssic',
+      'Un llibre recomanat',
+      'Un llibre de biblioteca',
+    ];
+
+    for (final text in casellesInicials) {
+      _bingoControllers.add(TextEditingController(text: text));
+    }
+
+    _casellesBingoController.text = casellesInicials.join(', ');
+  }
+
+  bool get _mostraObjectiu {
+    return _tipusSeleccionat != TipusRepte.periode &&
+        _tipusSeleccionat != TipusRepte.enigma &&
+        _tipusSeleccionat != TipusRepte.atrapaBandera &&
+        _tipusSeleccionat != TipusRepte.bingo;
+  }
+
+  String get _labelObjectiu {
+    switch (_tipusSeleccionat) {
+      case TipusRepte.llibres:
+        return AppTexts.repteNombreLlibres;
+      case TipusRepte.pagines:
+        return AppTexts.repteNombrePagines;
+      case TipusRepte.ressenyes:
+        return AppTexts.repteNombreRessenyes;
+      case TipusRepte.colleccio:
+        return AppTexts.repteNombreMinimLectures;
+      case TipusRepte.lecturesConcretes:
+        return AppTexts.repteNombreLecturesNecessaries;
+      case TipusRepte.atrapaBandera:
+        return AppTexts.repteNombreFites;
+      case TipusRepte.bingo:
+        return AppTexts.repteNombreCaselles;
+      case TipusRepte.personalitzat:
+        return AppTexts.repteObjectiuNumeric;
+      default:
+        return AppTexts.objectiuRepte;
+    }
+  }
+
+  String get _ajudaObjectiu {
+    switch (_tipusSeleccionat) {
+      case TipusRepte.llibres:
+        return AppTexts.repteAjudaLlibres;
+      case TipusRepte.pagines:
+        return AppTexts.repteAjudaPagines;
+      case TipusRepte.ressenyes:
+        return AppTexts.repteAjudaRessenyes;
+      case TipusRepte.periode:
+        return AppTexts.reptePeriodeAjuda;
+      case TipusRepte.atrapaBandera:
+        return AppTexts.repteAjudaFites;
+      case TipusRepte.lecturesConcretes:
+        return AppTexts.repteSeleccioCatalegPendent;
+      case TipusRepte.bingo:
+        return AppTexts.repteBingoPendent;
+      case TipusRepte.personalitzat:
+        return AppTexts.repteAjudaPersonalitzat;
+      default:
+        return '';
+    }
+  }
+
+  List<FitaRepte> _crearFites(int objectiu) {
+    switch (_tipusSeleccionat) {
+      case TipusRepte.enigma:
+        return [
+          FitaRepte(
+            id: '${widget.generarId()}_enigma',
+            titol: TipusRepte.label(TipusRepte.enigma),
+            descripcio: _preguntaEnigmaController.text.trim(),
+            tipus: TipusRepte.enigma,
+            criteri: [
+              _respostaEnigmaController.text.trim(),
+              _justificacioEnigmaController.text.trim(),
+            ].where((text) => text.isNotEmpty).join(' · '),
+            objectiu: 1,
+            requereixRevisioDocent: true,
+          ),
+        ];
+      case TipusRepte.atrapaBandera:
+        final drafts = _fitesGimcana
+            .where(
+              (fita) =>
+                  fita.titol.text.trim().isNotEmpty ||
+                  fita.descripcio.text.trim().isNotEmpty ||
+                  fita.evidencia.text.trim().isNotEmpty,
+            )
+            .toList();
+        if (drafts.isEmpty) {
+          return [
+            FitaRepte(
+              id: '${widget.generarId()}_fita_0',
+              titol: '${AppTexts.repteFita} 1',
+              tipus: TipusRepte.atrapaBandera,
+              objectiu: 1,
+              requereixRevisioDocent: true,
+            ),
+          ];
+        }
+
+        return List.generate(drafts.length, (index) {
+          final fita = drafts[index];
+          return FitaRepte(
+            id: '${widget.generarId()}_fita_$index',
+            titol: fita.titol.text.trim().isEmpty
+                ? '${AppTexts.repteFita} ${index + 1}'
+                : fita.titol.text.trim(),
+            descripcio: fita.descripcio.text.trim(),
+            tipus: TipusRepte.atrapaBandera,
+            criteri: fita.evidencia.text.trim(),
+            objectiu: 1,
+            requereixRevisioDocent: true,
+          );
+        });
+      case TipusRepte.bingo:
+        final caselles = _bingoControllers
+            .map((controller) => controller.text.trim())
+            .where((text) => text.isNotEmpty)
+            .toList();
+        return List.generate(
+          caselles.length,
+          (index) => FitaRepte(
+            id: '${widget.generarId()}_bingo_$index',
+            titol: caselles[index],
+            tipus: TipusRepte.bingo,
+            criteri: caselles[index],
+            objectiu: 1,
+            requereixRevisioDocent: true,
+          ),
+        );
+      case TipusRepte.personalitzat:
+        final accio = _accioPersonalitzadaController.text.trim();
+        final evidencia = _evidenciaPersonalitzadaController.text.trim();
+        final criteri = _criteriPersonalitzatController.text.trim();
+        if (accio.isEmpty && evidencia.isEmpty && criteri.isEmpty) {
+          return [];
+        }
+        return [
+          FitaRepte(
+            id: '${widget.generarId()}_personalitzat',
+            titol: AppTexts.repteCriteriPersonalitzat,
+            descripcio: [
+              accio,
+              evidencia,
+            ].where((text) => text.isNotEmpty).join(' · '),
+            tipus: TipusRepte.personalitzat,
+            criteri: criteri,
+            objectiu: objectiu,
+            requereixRevisioDocent: true,
+          ),
+        ];
+      default:
+        return [];
+    }
+  }
+
+  Future<void> _triarData(bool esInici) async {
+    final data = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime.now().subtract(const Duration(days: 365)),
+      lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+    );
+
+    if (data != null) {
+      setState(() {
+        if (esInici) {
+          _dataInici = data;
+        } else {
+          _dataFi = data;
+        }
+      });
+    }
+  }
+
+  String _formatData(DateTime data) {
+    final dia = data.day.toString().padLeft(2, '0');
+    final mes = data.month.toString().padLeft(2, '0');
+    return '$dia/$mes/${data.year}';
+  }
+
+  void _guardar() {
+    if (!_formKey.currentState!.validate()) return;
+
+    final objectiu = _tipusSeleccionat == TipusRepte.atrapaBandera
+        ? _fitesGimcana.length
+        : _tipusSeleccionat == TipusRepte.bingo
+        ? _bingoControllers.length
+        : _tipusSeleccionat == TipusRepte.personalitzat &&
+              _objectiuController.text.trim().isEmpty
+        ? 1
+        : _mostraObjectiu
+        ? int.tryParse(_objectiuController.text.trim())
+        : 1;
+    if (objectiu == null || objectiu <= 0) return;
+
+    final etiquetesObjectiu = switch (_tipusSeleccionat) {
+      TipusRepte.colleccio => _separarValors(_etiquetesController.text),
+      TipusRepte.lecturesConcretes => _separarValors(
+        _llibresObjectiuController.text,
+      ),
+      TipusRepte.bingo =>
+        _bingoControllers
+            .map((controller) => controller.text.trim())
+            .where((text) => text.isNotEmpty)
+            .toList(),
+      _ => <String>[],
+    };
+
+    final repte = RepteLector(
+      id: widget.generarId(),
+      titol: _titolController.text.trim(),
+      descripcio: _descripcioFinalRepte,
+      tipus: _tipusSeleccionat,
+      objectiu: objectiu,
+      codiClasse: widget.codiClasse,
+      dataInici: _dataInici != null ? _formatData(_dataInici!) : '',
+      dataFi: _dataFi != null ? _formatData(_dataFi!) : '',
+      dataCreacio: DateTime.now().toIso8601String(),
+      fites: _crearFites(objectiu),
+      etiquetesObjectiu: etiquetesObjectiu,
+      modeCompletat: _modeCompletatSeleccionat,
+    );
+
+    Navigator.of(context).pop(repte);
+  }
+
+  String get _modeCompletatSeleccionat {
+    switch (_tipusSeleccionat) {
+      case TipusRepte.periode:
+        return _condicioPeriode;
+      case TipusRepte.colleccio:
+        return _modeColleccio;
+      case TipusRepte.lecturesConcretes:
+        return _modeLecturesConcretes;
+      case TipusRepte.bingo:
+        return _modeBingo;
+      default:
+        return ModeCompletatRepte.totes;
+    }
+  }
+
+  String get _hintTitolRepte {
+    switch (_tipusSeleccionat) {
+      case TipusRepte.llibres:
+        return AppTexts.repteHintTitolLlibres;
+      case TipusRepte.pagines:
+        return AppTexts.repteHintTitolPagines;
+      case TipusRepte.ressenyes:
+        return AppTexts.repteHintTitolRessenyes;
+      case TipusRepte.periode:
+        return AppTexts.repteHintTitolPeriode;
+      case TipusRepte.colleccio:
+        return AppTexts.repteHintTitolColleccio;
+      case TipusRepte.lecturesConcretes:
+        return AppTexts.repteHintTitolLecturesConcretes;
+      case TipusRepte.atrapaBandera:
+        return AppTexts.repteHintTitolGimcana;
+      case TipusRepte.enigma:
+        return AppTexts.repteHintTitolEnigma;
+      case TipusRepte.bingo:
+        return AppTexts.repteHintTitolBingo;
+      case TipusRepte.personalitzat:
+        return AppTexts.repteHintTitolPersonalitzat;
+      default:
+        return AppTexts.titolRepteHint;
+    }
+  }
+
+  String get _hintDescripcioRepte {
+    switch (_tipusSeleccionat) {
+      case TipusRepte.llibres:
+        return AppTexts.repteHintDescripcioLlibres;
+      case TipusRepte.pagines:
+        return AppTexts.repteHintDescripcioPagines;
+      case TipusRepte.ressenyes:
+        return AppTexts.repteHintDescripcioRessenyes;
+      case TipusRepte.periode:
+        return AppTexts.repteHintDescripcioPeriode;
+      case TipusRepte.colleccio:
+        return AppTexts.repteHintDescripcioColleccio;
+      case TipusRepte.lecturesConcretes:
+        return AppTexts.repteHintDescripcioLecturesConcretes;
+      case TipusRepte.atrapaBandera:
+        return AppTexts.repteHintDescripcioGimcana;
+      case TipusRepte.enigma:
+        return AppTexts.repteHintDescripcioEnigma;
+      case TipusRepte.bingo:
+        return AppTexts.repteHintDescripcioBingo;
+      case TipusRepte.personalitzat:
+        return AppTexts.repteHintDescripcioPersonalitzat;
+      default:
+        return AppTexts.descripcioRepteHint;
+    }
+  }
+
+  String get _descripcioFinalRepte {
+    final descripcioManual = _descripcioController.text.trim();
+
+    return descripcioManual.isEmpty
+        ? _descripcioAutomaticaRepte
+        : descripcioManual;
+  }
+
+  String get _descripcioAutomaticaRepte {
+    switch (_tipusSeleccionat) {
+      case TipusRepte.llibres:
+        return AppTexts.repteDescAutoLlibres;
+      case TipusRepte.pagines:
+        return AppTexts.repteDescAutoPagines;
+      case TipusRepte.ressenyes:
+        return AppTexts.repteDescAutoRessenyes;
+      case TipusRepte.periode:
+        return _descripcioAutomaticaPeriode;
+      case TipusRepte.colleccio:
+        return _modeColleccio == ModeCompletatRepte.totes
+            ? AppTexts.repteDescAutoColleccioTotes
+            : AppTexts.repteDescAutoColleccioMinim;
+      case TipusRepte.lecturesConcretes:
+        return _modeLecturesConcretes == ModeCompletatRepte.totes
+            ? AppTexts.repteDescAutoLecturesConcretesTotes
+            : AppTexts.repteDescAutoLecturesConcretesMinim;
+      case TipusRepte.atrapaBandera:
+        return AppTexts.repteDescAutoGimcana;
+      case TipusRepte.enigma:
+        return AppTexts.repteDescAutoEnigma;
+      case TipusRepte.bingo:
+        return _descripcioAutomaticaBingo;
+      case TipusRepte.personalitzat:
+        return AppTexts.repteDescAutoPersonalitzat;
+      default:
+        return AppTexts.descripcioRepteHint;
+    }
+  }
+
+  String get _descripcioAutomaticaPeriode {
+    switch (_condicioPeriode) {
+      case ModeCompletatRepte.periodeQualsevolLectura:
+        return AppTexts.repteDescAutoPeriodeQualsevolLectura;
+      case ModeCompletatRepte.periodeRessenyaRevisada:
+        return AppTexts.repteDescAutoPeriodeRessenyaRevisada;
+      case ModeCompletatRepte.periodeLecturaRevisada:
+      default:
+        return AppTexts.repteDescAutoPeriodeLecturaRevisada;
+    }
+  }
+
+  String get _descripcioAutomaticaBingo {
+    switch (_modeBingo) {
+      case ModeCompletatRepte.linia:
+        return AppTexts.repteDescAutoBingoLinia;
+      case ModeCompletatRepte.cartoComplet:
+        return AppTexts.repteDescAutoBingoCarto;
+      default:
+        return AppTexts.repteDescAutoBingoGeneric;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(_titolPas),
+      content: Form(
+        key: _formKey,
+        child: SizedBox(
+          width: 520,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                LinearProgressIndicator(
+                  value: (_pasActual + 1) / 4,
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(999),
+                  color: JocColors.green,
+                  backgroundColor: JocColors.green.withValues(alpha: 0.14),
+                ),
+                const SizedBox(height: 16),
+                _contingutPas(),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _pasActual == 0
+              ? () => Navigator.of(context).pop()
+              : () => setState(() => _pasActual--),
+          child: Text(
+            _pasActual == 0 ? AppTexts.cancelar : AppTexts.repteAnterior,
+          ),
+        ),
+        FilledButton(
+          onPressed: _pasActual == 3 ? _guardar : _avancarPas,
+          child: Text(
+            _pasActual == 3 ? AppTexts.repteGuardar : AppTexts.repteSeguent,
+          ),
+        ),
+      ],
+    );
+  }
+
+  String get _titolPas {
+    switch (_pasActual) {
+      case 0:
+        return AppTexts.repteWizardTipusTitle;
+      case 1:
+        return AppTexts.repteWizardDadesTitle;
+      case 2:
+        return AppTexts.repteWizardConfiguracioTitle;
+      default:
+        return AppTexts.repteWizardResumTitle;
+    }
+  }
+
+  void _avancarPas() {
+    if (_pasActual == 1 && !_formKey.currentState!.validate()) {
+      return;
+    }
+
+    setState(() => _pasActual++);
+  }
+
+  Widget _contingutPas() {
+    switch (_pasActual) {
+      case 0:
+        return _pasTipus();
+      case 1:
+        return _pasDades();
+      case 2:
+        return _pasConfiguracio();
+      default:
+        return _pasResum();
+    }
+  }
+
+  Widget _pasTipus() {
+    return Column(
+      children: TipusRepte.tots.map((tipus) {
+        final seleccionat = tipus == _tipusSeleccionat;
+
+        return Card(
+          elevation: 0,
+          color: seleccionat
+              ? JocColors.green.withValues(alpha: 0.10)
+              : JocColors.card,
+          margin: const EdgeInsets.only(bottom: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+              color: seleccionat
+                  ? JocColors.green
+                  : JocColors.green.withValues(alpha: 0.14),
+            ),
+          ),
+          child: ListTile(
+            leading: Icon(_iconaTipusDialog(tipus), color: JocColors.green),
+            title: Text(
+              TipusRepte.label(tipus),
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            subtitle: Text(_descripcioTipus(tipus)),
+            trailing: seleccionat
+                ? const Icon(Icons.check_circle_rounded, color: JocColors.green)
+                : null,
+            onTap: () => _canviarTipus(tipus),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _pasDades() {
+    return Column(
+      children: [
+        TextFormField(
+          controller: _titolController,
+          decoration: InputDecoration(
+            labelText: AppTexts.titolRepte,
+            hintText: _hintTitolRepte,
+            border: const OutlineInputBorder(),
+            prefixIcon: const Icon(Icons.title_rounded),
+          ),
+          validator: (value) {
+            if (value == null || value.trim().isEmpty) {
+              return 'Cal indicar un títol.';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _descripcioController,
+          maxLines: 2,
+          decoration: InputDecoration(
+            labelText: AppTexts.descripcioRepte,
+            hintText: _hintDescripcioRepte,
+            border: const OutlineInputBorder(),
+            prefixIcon: const Icon(Icons.description_rounded),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _triarData(true),
+                icon: const Icon(Icons.calendar_today_rounded, size: 16),
+                label: Text(
+                  _dataInici != null
+                      ? _formatData(_dataInici!)
+                      : AppTexts.dataInici,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _triarData(false),
+                icon: const Icon(Icons.event_rounded, size: 16),
+                label: Text(
+                  _dataFi != null ? _formatData(_dataFi!) : AppTexts.dataFi,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _pasConfiguracio() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ..._campsEspecifics(),
+        if (_mostraObjectiu) ...[
+          TextFormField(
+            controller: _objectiuController,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: _labelObjectiu,
+              hintText: AppTexts.objectiuRepteHint,
+              border: const OutlineInputBorder(),
+              prefixIcon: const Icon(Icons.flag_rounded),
+              helperText: _ajudaObjectiu.isEmpty ? null : _ajudaObjectiu,
+            ),
+            validator: (value) {
+              if (_tipusSeleccionat == TipusRepte.personalitzat &&
+                  (value == null || value.trim().isEmpty)) {
+                return null;
+              }
+              if (value == null || value.trim().isEmpty) {
+                return 'Cal indicar un objectiu.';
+              }
+              final num = int.tryParse(value.trim());
+              if (num == null || num <= 0) {
+                return 'Cal un número positiu.';
+              }
+              return null;
+            },
+          ),
+        ] else if (_ajudaObjectiu.isNotEmpty &&
+            _tipusSeleccionat != TipusRepte.periode)
+          _textAjuda(_ajudaObjectiu),
+      ],
+    );
+  }
+
+  Widget _pasResum() {
+    final objectiu = _objectiuResum;
+    final dates = [
+      if (_dataInici != null)
+        '${AppTexts.dataInici}: ${_formatData(_dataInici!)}',
+      if (_dataFi != null) '${AppTexts.dataFi}: ${_formatData(_dataFi!)}',
+    ].join(' · ');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _resumFila(AppTexts.titolRepte, _titolController.text.trim()),
+        _resumFila(AppTexts.tipusRepte, TipusRepte.label(_tipusSeleccionat)),
+        _resumFila(AppTexts.repteDescripcioFinal, _descripcioFinalRepte),
+        if (dates.isNotEmpty) _resumFila('Dates', dates),
+        _resumFila(AppTexts.objectiuRepte, objectiu),
+        ..._resumConfiguracio(),
+      ],
+    );
+  }
+
+  List<Widget> _resumConfiguracio() {
+    switch (_tipusSeleccionat) {
+      case TipusRepte.colleccio:
+      case TipusRepte.lecturesConcretes:
+        final valors = _tipusSeleccionat == TipusRepte.colleccio
+            ? _separarValors(_etiquetesController.text)
+            : _separarValors(_llibresObjectiuController.text);
+        return [
+          _resumFila(AppTexts.repteResumEtiquetes, valors.join(', ')),
+          _resumFila(AppTexts.repteResumModeCompletat, _labelModeActual),
+        ];
+      case TipusRepte.periode:
+        return [
+          _resumFila(AppTexts.repteCondicioPeriode, _labelCondicioPeriode),
+        ];
+      case TipusRepte.atrapaBandera:
+        return [
+          _resumFila(AppTexts.repteResumFites, '${_fitesGimcana.length}'),
+        ];
+      case TipusRepte.enigma:
+        return [_resumFila(TipusRepte.label(TipusRepte.enigma), '1')];
+      case TipusRepte.bingo:
+        return [
+          _resumFila(
+            AppTexts.repteResumCaselles,
+            '${_bingoControllers.length}',
+          ),
+          _resumFila(
+            AppTexts.repteResumModeCompletat,
+            _modeBingo == ModeCompletatRepte.linia
+                ? AppTexts.repteCompletarLinia
+                : AppTexts.repteCompletarCarto,
+          ),
+        ];
+      default:
+        return [];
+    }
+  }
+
+  String get _objectiuResum {
+    if (_tipusSeleccionat == TipusRepte.atrapaBandera) {
+      return '${_fitesGimcana.length}';
+    }
+
+    if (_tipusSeleccionat == TipusRepte.bingo) {
+      return '${_bingoControllers.length}';
+    }
+
+    if (_tipusSeleccionat == TipusRepte.periode) {
+      return '1';
+    }
+
+    if (_tipusSeleccionat == TipusRepte.personalitzat &&
+        _objectiuController.text.trim().isEmpty) {
+      return AppTexts.repteObjectiuOpcional;
+    }
+
+    return _objectiuController.text.trim();
+  }
+
+  String get _labelModeActual {
+    if (_tipusSeleccionat == TipusRepte.colleccio) {
+      return _modeColleccio == ModeCompletatRepte.totes
+          ? AppTexts.repteCompletarTotesCategories
+          : AppTexts.repteCompletarMinim;
+    }
+
+    if (_tipusSeleccionat == TipusRepte.lecturesConcretes) {
+      return _modeLecturesConcretes == ModeCompletatRepte.totes
+          ? AppTexts.repteLlegirTots
+          : AppTexts.repteLlegirMinim;
+    }
+
+    return '';
+  }
+
+  String get _labelCondicioPeriode {
+    switch (_condicioPeriode) {
+      case ModeCompletatRepte.periodeQualsevolLectura:
+        return AppTexts.reptePeriodeQualsevolLectura;
+      case ModeCompletatRepte.periodeRessenyaRevisada:
+        return AppTexts.reptePeriodeRessenyaRevisada;
+      case ModeCompletatRepte.periodeLecturaRevisada:
+      default:
+        return AppTexts.reptePeriodeLecturaRevisada;
+    }
+  }
+
+  Widget _resumFila(String label, String valor) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 150,
+            child: Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+          Expanded(child: Text(valor.isEmpty ? '-' : valor)),
+        ],
+      ),
+    );
+  }
+
+  String _descripcioTipus(String tipus) {
+    switch (tipus) {
+      case TipusRepte.llibres:
+        return AppTexts.repteAjudaLlibresRevisats;
+      case TipusRepte.pagines:
+        return AppTexts.repteAjudaPaginesRevisades;
+      case TipusRepte.ressenyes:
+        return AppTexts.repteAjudaRessenyesRevisades;
+      case TipusRepte.periode:
+        return AppTexts.reptePeriodeAjuda;
+      case TipusRepte.colleccio:
+        return AppTexts.repteColleccioDescripcio;
+      case TipusRepte.lecturesConcretes:
+        return AppTexts.repteLecturesConcretesDescripcio;
+      case TipusRepte.atrapaBandera:
+        return AppTexts.repteGimcanaDescripcio;
+      case TipusRepte.enigma:
+        return AppTexts.repteEnigmaDescripcio;
+      case TipusRepte.bingo:
+        return AppTexts.repteBingoDescripcio;
+      case TipusRepte.personalitzat:
+        return AppTexts.reptePersonalitzatDescripcio;
+      default:
+        return '';
+    }
+  }
+
+  IconData _iconaTipusDialog(String tipus) {
+    switch (tipus) {
+      case TipusRepte.llibres:
+        return Icons.menu_book_rounded;
+      case TipusRepte.pagines:
+        return Icons.description_rounded;
+      case TipusRepte.ressenyes:
+        return Icons.rate_review_rounded;
+      case TipusRepte.periode:
+        return Icons.calendar_month_rounded;
+      case TipusRepte.colleccio:
+        return Icons.collections_bookmark_rounded;
+      case TipusRepte.lecturesConcretes:
+        return Icons.bookmarks_rounded;
+      case TipusRepte.atrapaBandera:
+        return Icons.route_rounded;
+      case TipusRepte.enigma:
+        return Icons.psychology_alt_rounded;
+      case TipusRepte.bingo:
+        return Icons.grid_view_rounded;
+      case TipusRepte.personalitzat:
+        return Icons.extension_rounded;
+      default:
+        return Icons.emoji_events_rounded;
+    }
+  }
+
+  List<Widget> _campsEspecifics() {
+    switch (_tipusSeleccionat) {
+      case TipusRepte.colleccio:
+        return [
+          _textAjuda(AppTexts.repteColleccioDescripcio),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _etiquetesController,
+            decoration: const InputDecoration(
+              labelText: AppTexts.repteEtiquetesCategories,
+              hintText: AppTexts.repteEtiquetesHint,
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.local_offer_rounded),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _textAjuda(_descripcioAutomaticaRepte),
+          const SizedBox(height: 12),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(
+                value: ModeCompletatRepte.totes,
+                label: Text(AppTexts.repteCompletarTotesCategories),
+                icon: Icon(Icons.done_all_rounded),
+              ),
+              ButtonSegment(
+                value: ModeCompletatRepte.minim,
+                label: Text(AppTexts.repteCompletarMinim),
+                icon: Icon(Icons.flag_rounded),
+              ),
+            ],
+            selected: {_modeColleccio},
+            onSelectionChanged: (value) {
+              setState(() => _modeColleccio = value.first);
+            },
+          ),
+          const SizedBox(height: 12),
+        ];
+      case TipusRepte.lecturesConcretes:
+        return [
+          TextFormField(
+            controller: _llibresObjectiuController,
+            decoration: const InputDecoration(
+              labelText: AppTexts.repteLlibresObjectiu,
+              hintText: AppTexts.repteLlibresObjectiuHint,
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.bookmarks_rounded),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _textAjuda(AppTexts.repteSeleccioCatalegPendent),
+          const SizedBox(height: 12),
+          _textAjuda(_descripcioAutomaticaRepte),
+          const SizedBox(height: 12),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(
+                value: ModeCompletatRepte.totes,
+                label: Text(AppTexts.repteLlegirTots),
+                icon: Icon(Icons.done_all_rounded),
+              ),
+              ButtonSegment(
+                value: ModeCompletatRepte.minim,
+                label: Text(AppTexts.repteLlegirMinim),
+                icon: Icon(Icons.flag_rounded),
+              ),
+            ],
+            selected: {_modeLecturesConcretes},
+            onSelectionChanged: (value) {
+              setState(() => _modeLecturesConcretes = value.first);
+            },
+          ),
+          const SizedBox(height: 12),
+        ];
+      case TipusRepte.periode:
+        return [
+          _textAjuda(AppTexts.reptePeriodeAjuda),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _condicioPeriode,
+            decoration: const InputDecoration(
+              labelText: AppTexts.repteCondicioPeriode,
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.rule_rounded),
+            ),
+            items: const [
+              DropdownMenuItem(
+                value: ModeCompletatRepte.periodeLecturaRevisada,
+                child: Text(AppTexts.reptePeriodeLecturaRevisada),
+              ),
+              DropdownMenuItem(
+                value: ModeCompletatRepte.periodeQualsevolLectura,
+                child: Text(AppTexts.reptePeriodeQualsevolLectura),
+              ),
+              DropdownMenuItem(
+                value: ModeCompletatRepte.periodeRessenyaRevisada,
+                child: Text(AppTexts.reptePeriodeRessenyaRevisada),
+              ),
+            ],
+            onChanged: (value) {
+              if (value != null) {
+                setState(() => _condicioPeriode = value);
+              }
+            },
+          ),
+          const SizedBox(height: 12),
+          _textAjuda(_descripcioAutomaticaRepte),
+        ];
+      case TipusRepte.atrapaBandera:
+        return [
+          _textAjuda(AppTexts.repteAjudaFites),
+          const SizedBox(height: 12),
+          ...List.generate(_fitesGimcana.length, (index) {
+            final fita = _fitesGimcana[index];
+            return Card(
+              elevation: 0,
+              margin: const EdgeInsets.only(bottom: 12),
+              color: JocColors.card,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: JocColors.green.withValues(alpha: 0.16),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  children: [
+                    TextFormField(
+                      controller: fita.titol,
+                      decoration: InputDecoration(
+                        labelText: '${AppTexts.repteTitolFita} ${index + 1}',
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.flag_rounded),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: fita.descripcio,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: AppTexts.repteDescripcioFita,
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.task_alt_rounded),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: fita.evidencia,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: AppTexts.repteEvidenciaFita,
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.edit_note_rounded),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                setState(() => _fitesGimcana.add(_FitaDraft()));
+              },
+              icon: const Icon(Icons.add_rounded),
+              label: const Text(AppTexts.repteAfegirFita),
+            ),
+          ),
+        ];
+      case TipusRepte.enigma:
+        return [
+          TextFormField(
+            controller: _preguntaEnigmaController,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: AppTexts.reptePreguntaEnigma,
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.psychology_alt_rounded),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _respostaEnigmaController,
+            decoration: const InputDecoration(
+              labelText: AppTexts.repteRespostaEsperada,
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.key_rounded),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _justificacioEnigmaController,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: AppTexts.repteJustificacioEnigma,
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.fact_check_rounded),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ];
+      case TipusRepte.bingo:
+        return [
+          _textAjuda(AppTexts.repteBingoExplicacio),
+          const SizedBox(height: 12),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _bingoControllers.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              childAspectRatio: 1.15,
+            ),
+            itemBuilder: (context, index) {
+              return TextFormField(
+                controller: _bingoControllers[index],
+                maxLines: 3,
+                textAlign: TextAlign.center,
+                decoration: InputDecoration(
+                  labelText: '${AppTexts.repteCasellaBingo} ${index + 1}',
+                  border: const OutlineInputBorder(),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(
+                value: ModeCompletatRepte.linia,
+                label: Text(AppTexts.repteCompletarLinia),
+                icon: Icon(Icons.view_week_rounded),
+              ),
+              ButtonSegment(
+                value: ModeCompletatRepte.cartoComplet,
+                label: Text(AppTexts.repteCompletarCarto),
+                icon: Icon(Icons.grid_on_rounded),
+              ),
+            ],
+            selected: {_modeBingo},
+            onSelectionChanged: (value) {
+              setState(() => _modeBingo = value.first);
+            },
+          ),
+          const SizedBox(height: 12),
+          _textAjuda(
+            _modeBingo == ModeCompletatRepte.linia
+                ? AppTexts.repteAjudaBingoLinia
+                : AppTexts.repteAjudaBingoCarto,
+          ),
+        ];
+      case TipusRepte.personalitzat:
+        return [
+          TextFormField(
+            controller: _accioPersonalitzadaController,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: AppTexts.repteAccioPersonalitzada,
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.task_alt_rounded),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _evidenciaPersonalitzadaController,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: AppTexts.repteEvidenciaPersonalitzada,
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.upload_file_rounded),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _criteriPersonalitzatController,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: AppTexts.repteCriteriAcceptacio,
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.edit_note_rounded),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _textAjuda(AppTexts.repteAjudaPersonalitzat),
+          const SizedBox(height: 12),
+        ];
+      default:
+        return [];
+    }
+  }
+
+  Widget _textAjuda(String text) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+      ),
+    );
+  }
+}
+
+class _FitaDraft {
+  _FitaDraft();
+
+  final titol = TextEditingController();
+  final descripcio = TextEditingController();
+  final evidencia = TextEditingController();
+
+  void dispose() {
+    titol.dispose();
+    descripcio.dispose();
+    evidencia.dispose();
+  }
+}

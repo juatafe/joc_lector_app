@@ -1,0 +1,98 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../config/api_config.dart';
+import 'auth_storage_service.dart';
+
+class ApiClient {
+  const ApiClient();
+
+  Uri _uri(String path) {
+    final base = ApiConfig.baseUrl.trim();
+
+    if (base.isEmpty) {
+      throw const ApiClientException('No hi ha cap backend configurat.');
+    }
+
+    final normalizedBase = base.endsWith('/')
+        ? base.substring(0, base.length - 1)
+        : base;
+    final normalizedPath = path.startsWith('/') ? path : '/$path';
+
+    return Uri.parse('$normalizedBase$normalizedPath');
+  }
+
+  Future<Map<String, dynamic>> postJson(
+    String path, {
+    Map<String, dynamic> body = const {},
+    bool autenticat = false,
+  }) async {
+    final headers = await _headers(autenticat: autenticat);
+    final response = await http.post(
+      _uri(path),
+      headers: headers,
+      body: jsonEncode(body),
+    );
+
+    return _decodeResponse(response);
+  }
+
+  Future<Map<String, dynamic>> getJson(
+    String path, {
+    bool autenticat = true,
+  }) async {
+    final headers = await _headers(autenticat: autenticat);
+    final response = await http.get(_uri(path), headers: headers);
+
+    return _decodeResponse(response);
+  }
+
+  Future<Map<String, String>> _headers({required bool autenticat}) async {
+    final headers = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+
+    if (autenticat) {
+      final token = await AuthStorageService.carregarToken();
+
+      if (token != null && token.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+    }
+
+    return headers;
+  }
+
+  Map<String, dynamic> _decodeResponse(http.Response response) {
+    final rawBody = response.body.trim();
+    final decoded = rawBody.isEmpty ? <String, dynamic>{} : jsonDecode(rawBody);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      var message = 'Error de connexió amb el servidor.';
+
+      if (decoded is Map && decoded['message'] is String) {
+        message = decoded['message'] as String;
+      }
+
+      throw ApiClientException(message, statusCode: response.statusCode);
+    }
+
+    if (decoded is Map) {
+      return Map<String, dynamic>.from(decoded);
+    }
+
+    return {'data': decoded};
+  }
+}
+
+class ApiClientException implements Exception {
+  const ApiClientException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}

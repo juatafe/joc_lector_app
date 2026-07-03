@@ -1,0 +1,108 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:joc_lector/main.dart';
+import 'package:joc_lector/models/llibre.dart';
+import 'package:joc_lector/services/odoo_sync_service.dart';
+
+void main() {
+  test('Llibre migra camps nous del passaport lector', () {
+    final llibre = Llibre.fromJson({
+      'titol': 'Wonder',
+      'autor': 'R. J. Palacio',
+      'pagines': 416,
+      'estat': LlibreEstat.llegit,
+      'dataLectura': '2026-06-12',
+      'visiblePublicament': true,
+    });
+
+    expect(llibre.dataFi, '2026-06-12');
+    expect(llibre.visiblePublicament, isTrue);
+    expect(llibre.toJson()['dataFi'], '2026-06-12');
+    expect(llibre.toJson()['visiblePublicament'], isTrue);
+  });
+
+  test('Llibre conserva camps de sincronitzacio Odoo', () {
+    final llibre = Llibre.fromJson({
+      'titol': 'Invisible',
+      'autor': 'Eloy Moreno',
+      'pagines': 304,
+      'client_uid': 'local-1',
+      'server_id': 42,
+      'sync_status': LlibreSyncStatus.sincronitzat,
+      'last_sync_at': '2026-07-02T10:00:00',
+      'sync_error': '',
+      'estat_validacio': LlibreValidacio.validat,
+      'visible_publicament': true,
+    });
+
+    expect(llibre.clientUid, 'local-1');
+    expect(llibre.serverId, '42');
+    expect(llibre.syncStatus, LlibreSyncStatus.sincronitzat);
+    expect(llibre.lastSyncAt, '2026-07-02T10:00:00');
+    expect(llibre.validacio, LlibreValidacio.validat);
+    expect(llibre.visiblePublicament, isTrue);
+    expect(llibre.toJson()['clientUid'], 'local-1');
+    expect(llibre.toJson()['estatValidacio'], LlibreValidacio.validat);
+  });
+
+  test('Llibre llig estat_app i estatValidacio camelCase', () {
+    final llibre = Llibre.fromJson({
+      'titol': 'La plaça del Diamant',
+      'autor': 'Mercè Rodoreda',
+      'pagines': 240,
+      'clientUid': 'camel-1',
+      'serverId': '99',
+      'estat': 'finished',
+      'estat_app': 'acabat',
+      'estatValidacio': LlibreValidacio.pendent,
+      'dataInici': '2026-07-01',
+      'dataFi': '2026-07-02',
+      'visiblePublicament': true,
+    });
+
+    expect(llibre.estat, LlibreEstat.llegit);
+    expect(LlibreEstat.label(llibre.estat), 'Acabat');
+    expect(llibre.validacio, LlibreValidacio.pendent);
+    expect(llibre.clientUid, 'camel-1');
+    expect(llibre.serverId, '99');
+  });
+
+  test('La fusio Odoo no duplica amb el mateix clientUid', () {
+    const local = Llibre(
+      titol: 'Test',
+      autor: 'Autoria',
+      pagines: 100,
+      clientUid: 'mateix-client',
+      syncStatus: LlibreSyncStatus.pendent,
+    );
+
+    const servidor = Llibre(
+      titol: 'Test',
+      autor: 'Autoria',
+      pagines: 100,
+      clientUid: 'mateix-client',
+      serverId: '501',
+      validacio: LlibreValidacio.pendent,
+    );
+
+    final fusionats = OdooSyncService.fusionarLecturesSincronitzades(
+      locals: [local],
+      servidor: [servidor],
+    );
+
+    expect(fusionats, hasLength(1));
+    expect(fusionats.single.serverId, '501');
+    expect(fusionats.single.validacio, LlibreValidacio.pendent);
+    expect(fusionats.single.syncStatus, LlibreSyncStatus.sincronitzat);
+  });
+
+  testWidgets('L\'app mostra el selector de rols', (WidgetTester tester) async {
+    await tester.pumpWidget(const JocLectorApp());
+
+    expect(find.text('Joc Lector'), findsOneWidget);
+    expect(find.text('Tria el teu rol i comença l\'aventura.'), findsOneWidget);
+    expect(find.text('Entrar al meu passaport lector'), findsOneWidget);
+    expect(find.text('Gestionar lectures de la classe'), findsOneWidget);
+    expect(find.text('Administrar centre'), findsOneWidget);
+  });
+}

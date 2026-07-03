@@ -1,0 +1,131 @@
+# Contracte API Odoo per a Joc Lector
+
+La Flutter app funciona en mode local si `JOC_API_BASE_URL` no està definit.
+Quan està configurat, Odoo actua com a font de veritat i la sincronització és
+best effort: primer es guarda localment i després es puja al backend.
+
+## Principis de dades
+
+- El passaport lector és personal i històric.
+- La participació en classe, centre i curs és contextual.
+- Un canvi de codi de classe no ha de crear un passaport nou ni perdre lectures.
+- Les ressenyes públiques només poden eixir si estan validades i
+  `visiblePublicament` és `true`.
+- El correu temporal de recuperació s'envia a Odoo però no s'ha de persistir.
+- `publicRankingEnabled` només activa rànquings públics agregats de centre.
+- Els rànquings públics no poden exposar noms d'alumnes.
+
+## Estat
+
+`POST /joc_lector/api/health`
+
+Resposta mínima esperada: `{ "ok": true }`.
+
+## Accés alumne
+
+`POST /joc_lector/api/alumne/entrar_classe`
+
+```json
+{
+  "codi_classe": "2ESOA-26",
+  "app_uid": "app_123",
+  "nom_visible": "Opcional"
+}
+```
+
+Resposta:
+
+```json
+{
+  "token": "token_alumne",
+  "classe": {
+    "nom": "2n ESO A",
+    "curs": "2026-2027",
+    "codi": "2ESOA-26",
+    "centreId": "3",
+    "docentId": "12",
+    "alumnes": []
+  },
+  "alumne": {
+    "ordre": 2,
+    "idLlista": "A02",
+    "animal": "Oroneta",
+    "codiAcces": "ORONETA-02-RQ",
+    "actiu": true
+  },
+  "centre": {},
+  "config": {},
+  "lectures": [],
+  "passaportHistoric": []
+}
+```
+
+`lectures` són les lectures visibles en la classe/curs actual.  
+`passaportHistoric` és el passaport personal recuperable, sense donar al
+professor nou visibilitat de tot l'històric.
+
+## Sincronització alumne
+
+`POST /joc_lector/api/sync/lectures`
+
+```json
+{
+  "token": "token_alumne",
+  "app_uid": "app_123",
+  "lectures": [
+    {
+      "client_uid": "local-1",
+      "server_id": "",
+      "llibre_id": "cat_123",
+      "isbn": "978...",
+      "titol": "Wonder",
+      "autor": "R. J. Palacio",
+      "estat": "llegit",
+      "data_inici": "2026-06-01",
+      "data_fi": "2026-06-12",
+      "valoracio": 5,
+      "ressenya": "Text de l'alumne",
+      "evidencia": {},
+      "visible_publicament": true,
+      "estat_validacio": "pendent"
+    }
+  ]
+}
+```
+
+Resposta esperada:
+
+```json
+{
+  "lectures_sincronitzades": []
+}
+```
+
+Odoo ha de validar estats, persistir lectures, conservar l'històric personal i
+mantindre separada la participació contextual de classe/curs.
+
+## Passaport, catàleg i posició
+
+`GET o POST /joc_lector/api/alumne/passaport`
+
+Entrada: `token` i `app_uid`. Resposta: llista de lectures del passaport.
+
+`GET o POST /joc_lector/api/cataleg`
+
+Resposta: `{ "cataleg": [] }` o `{ "llibres": [] }`.
+
+`GET o POST /joc_lector/api/alumne/ranking/meu`
+
+```json
+{
+  "punts_totals": 120,
+  "posicio_classe": 5,
+  "total_classe": 24,
+  "posicio_centre": 18,
+  "total_centre": 210,
+  "posicio_global": 143,
+  "total_global": 2450
+}
+```
+
+No ha d'incloure noms d'altres alumnes ni posicions concretes d'altres alumnes.

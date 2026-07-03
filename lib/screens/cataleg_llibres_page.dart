@@ -1,0 +1,483 @@
+import 'package:flutter/material.dart';
+
+import '../i18n/app_texts.dart';
+import '../models/classe_lectora.dart';
+import '../models/llibre.dart';
+import '../models/llibre_cataleg.dart';
+import '../services/cataleg_llibres_service.dart';
+import '../services/passaport_personal_storage_service.dart';
+import '../theme/joc_colors.dart';
+import '../widgets/joc_header.dart';
+import '../widgets/joc_page.dart';
+import '../widgets/joc_stat_card.dart';
+import 'editar_llibre_cataleg_page.dart';
+import 'fitxa_llibre_page.dart';
+
+class CatalegLlibresPage extends StatefulWidget {
+  const CatalegLlibresPage({super.key, this.classe});
+
+  final ClasseLectora? classe;
+
+  @override
+  State<CatalegLlibresPage> createState() => _CatalegLlibresPageState();
+}
+
+class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
+  bool _carregant = true;
+  String _cerca = '';
+  _CatalegFiltre _filtre = _CatalegFiltre.tots;
+  List<_LlibreCatalegInfo> _llibres = [];
+  Set<String> _passaportIds = {};
+  Set<String> _passaportTitolAutor = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarCataleg();
+  }
+
+  Future<void> _carregarCataleg() async {
+    setState(() {
+      _carregant = true;
+    });
+
+    final cataleg = await CatalegLlibresService.carregarCataleg();
+    final lecturesValidades = widget.classe == null
+        ? await CatalegLlibresService.carregarLecturesValidadesGlobals()
+        : await CatalegLlibresService.carregarLecturesValidadesClasse(
+            widget.classe!,
+          );
+    final passaport = await PassaportPersonalStorageService.carregarLlibres();
+
+    final passaportIds = <String>{};
+    final passaportTitolAutor = <String>{};
+
+    for (final lectura in passaport) {
+      if (lectura.llibreId.trim().isNotEmpty) {
+        passaportIds.add(lectura.llibreId.trim());
+      }
+
+      passaportTitolAutor.add(
+        '${CatalegLlibresService.normalitzarText(lectura.titol)}|'
+        '${CatalegLlibresService.normalitzarText(lectura.autor)}',
+      );
+    }
+
+    final infos = cataleg.map((llibre) {
+      final lectures = lecturesValidades
+          .where(
+            (lectura) => CatalegLlibresService.lecturaCorresponALlibre(
+              lectura: lectura,
+              llibre: llibre,
+            ),
+          )
+          .toList();
+
+      return _LlibreCatalegInfo(llibre: llibre, lecturesValidades: lectures);
+    }).toList();
+
+    infos.sort((a, b) {
+      final ressenyes = b.totalRessenyes.compareTo(a.totalRessenyes);
+
+      if (ressenyes != 0) {
+        return ressenyes;
+      }
+
+      return a.llibre.titol.compareTo(b.llibre.titol);
+    });
+
+    if (!mounted) return;
+
+    setState(() {
+      _llibres = infos;
+      _passaportIds = passaportIds;
+      _passaportTitolAutor = passaportTitolAutor;
+      _carregant = false;
+    });
+  }
+
+  bool _teAlPassaport(_LlibreCatalegInfo info) {
+    if (_passaportIds.contains(info.llibre.id)) {
+      return true;
+    }
+
+    final clau =
+        '${CatalegLlibresService.normalitzarText(info.llibre.titol)}|${CatalegLlibresService.normalitzarText(info.llibre.autor)}';
+
+    return _passaportTitolAutor.contains(clau);
+  }
+
+  bool _coincideix(_LlibreCatalegInfo info) {
+    final query = CatalegLlibresService.normalitzarText(_cerca);
+
+    if (query.isEmpty) {
+      return _coincideixFiltre(info);
+    }
+
+    final text = CatalegLlibresService.normalitzarText(
+      [
+        info.llibre.titol,
+        info.llibre.subtitol,
+        info.llibre.autor,
+        info.llibre.editorial,
+        info.llibre.isbn,
+        info.llibre.idioma,
+        info.llibre.etiquetes.join(' '),
+      ].join(' '),
+    );
+
+    return text.contains(query) && _coincideixFiltre(info);
+  }
+
+  bool _coincideixFiltre(_LlibreCatalegInfo info) {
+    switch (_filtre) {
+      case _CatalegFiltre.pendents:
+        return info.llibre.pendentRevisio;
+      case _CatalegFiltre.actius:
+        return info.llibre.actiu;
+      case _CatalegFiltre.tots:
+        return true;
+    }
+  }
+
+  Future<void> _obrirFitxa(_LlibreCatalegInfo info) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            FitxaLlibrePage(classe: widget.classe, llibre: info.llibre),
+      ),
+    );
+
+    _carregarCataleg();
+  }
+
+  Future<void> _afegirLlibre() async {
+    final canviat = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const EditarLlibreCatalegPage()),
+    );
+
+    if (canviat == true) {
+      await _carregarCataleg();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visibles = _llibres.where(_coincideix).toList();
+    final totalRessenyes = _llibres.fold<int>(
+      0,
+      (total, info) => total + info.totalRessenyes,
+    );
+    final totalValoracions = _llibres.fold<int>(
+      0,
+      (total, info) => total + info.sumaValoracions,
+    );
+    final valoracioMitjana = totalRessenyes == 0
+        ? 0.0
+        : totalValoracions / totalRessenyes;
+
+    return JocPage(
+      title: AppTexts.catalegTitle,
+      actions: [
+        IconButton(
+          onPressed: _carregarCataleg,
+          icon: const Icon(Icons.refresh_rounded),
+          tooltip: 'Actualitzar',
+        ),
+      ],
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: _carregant
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              children: [
+                JocHeader(
+                  icon: Icons.library_books_rounded,
+                  title: AppTexts.catalegTitle,
+                  subtitle: widget.classe?.nom ?? 'Catàleg global',
+                  compact: true,
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: JocStatCard(
+                        icon: Icons.menu_book_rounded,
+                        title: '${_llibres.length}',
+                        subtitle: AppTexts.catalegLlibres,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: JocStatCard(
+                        icon: Icons.verified_rounded,
+                        title:
+                            '${_llibres.fold<int>(0, (total, info) => total + info.totalLecturesAcceptades)}',
+                        subtitle: AppTexts.catalegLecturesAcceptades,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: JocStatCard(
+                        icon: Icons.rate_review_rounded,
+                        title: '$totalRessenyes',
+                        subtitle: AppTexts.catalegRessenyesRevisades,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: JocStatCard(
+                        icon: Icons.star_rounded,
+                        title: valoracioMitjana == 0
+                            ? AppTexts.catalegSenseValoracio
+                            : valoracioMitjana.toStringAsFixed(1),
+                        subtitle: AppTexts.catalegValoracioMitjana,
+                        color: JocColors.warning,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  decoration: const InputDecoration(
+                    labelText: AppTexts.catalegBuscar,
+                    hintText: AppTexts.catalegBuscarHint,
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.search_rounded),
+                  ),
+                  onChanged: (value) {
+                    setState(() {
+                      _cerca = value;
+                    });
+                  },
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Tots'),
+                      selected: _filtre == _CatalegFiltre.tots,
+                      onSelected: (_) {
+                        setState(() {
+                          _filtre = _CatalegFiltre.tots;
+                        });
+                      },
+                    ),
+                    ChoiceChip(
+                      label: const Text(AppTexts.catalegFiltrePendents),
+                      selected: _filtre == _CatalegFiltre.pendents,
+                      onSelected: (_) {
+                        setState(() {
+                          _filtre = _CatalegFiltre.pendents;
+                        });
+                      },
+                    ),
+                    ChoiceChip(
+                      label: const Text(AppTexts.catalegFiltreActius),
+                      selected: _filtre == _CatalegFiltre.actius,
+                      onSelected: (_) {
+                        setState(() {
+                          _filtre = _CatalegFiltre.actius;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.icon(
+                    onPressed: _afegirLlibre,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text(AppTexts.catalegAfegirLlibre),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (visibles.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 28),
+                    child: Center(
+                      child: Text(
+                        AppTexts.catalegSenseResultats,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  )
+                else
+                  ...visibles.map(
+                    (info) => Card(
+                      color: JocColors.card,
+                      elevation: 0,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        side: BorderSide(
+                          color: JocColors.green.withValues(alpha: 0.20),
+                        ),
+                      ),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        leading: CircleAvatar(
+                          backgroundColor: JocColors.green.withValues(
+                            alpha: 0.14,
+                          ),
+                          foregroundColor: JocColors.green,
+                          child: const Icon(Icons.menu_book_rounded),
+                        ),
+                        title: Text(
+                          info.llibre.titol,
+                          style: const TextStyle(
+                            color: JocColors.darkGreen,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                info.llibre.pagines > 0
+                                    ? '${info.llibre.autor} · ${info.llibre.pagines} pàgines'
+                                    : info.llibre.autor,
+                              ),
+                              if (info.llibre.editorial.trim().isNotEmpty)
+                                Text(
+                                  '${AppTexts.catalegEditorialLabel}: ${info.llibre.editorial}',
+                                ),
+                              if (info.llibre.isbn.trim().isNotEmpty)
+                                Text(
+                                  '${AppTexts.catalegIsbnLabel}: ${info.llibre.isbn}',
+                                ),
+                              Text(
+                                '${AppTexts.catalegValoracio}: ${info.valoracioText}',
+                              ),
+                              Text(
+                                '${AppTexts.catalegLecturesAcceptades}: ${info.totalLecturesAcceptades} · '
+                                '${AppTexts.catalegRessenyesRevisades}: ${info.totalRessenyes}',
+                              ),
+                              if (info.llibre.etiquetes.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: info.llibre.etiquetes
+                                        .take(4)
+                                        .map(
+                                          (etiqueta) => Chip(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            label: Text(etiqueta),
+                                          ),
+                                        )
+                                        .toList(),
+                                  ),
+                                ),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Wrap(
+                                  spacing: 6,
+                                  children: [
+                                    if (info.llibre.pendentRevisio)
+                                      const Chip(
+                                        visualDensity: VisualDensity.compact,
+                                        label: Text(
+                                          AppTexts.catalegPendentRevisio,
+                                        ),
+                                      ),
+                                    if (!info.llibre.actiu)
+                                      const Chip(
+                                        visualDensity: VisualDensity.compact,
+                                        label: Text(AppTexts.catalegInactiu),
+                                      ),
+                                    Chip(
+                                      visualDensity: VisualDensity.compact,
+                                      label: Text(
+                                        _teAlPassaport(info)
+                                            ? AppTexts.catalegAlMeuPassaport
+                                            : AppTexts.catalegNoAlPassaport,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        isThreeLine: false,
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => _obrirFitxa(info),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 24),
+              ],
+            ),
+    );
+  }
+}
+
+enum _CatalegFiltre { tots, pendents, actius }
+
+class _LlibreCatalegInfo {
+  const _LlibreCatalegInfo({
+    required this.llibre,
+    required this.lecturesValidades,
+  });
+
+  final LlibreCataleg llibre;
+  final List<Llibre> lecturesValidades;
+
+  List<Llibre> get ressenyes => lecturesValidades
+      .where((lectura) => lectura.ressenya.trim().isNotEmpty)
+      .toList();
+
+  int get totalLecturesAcceptades => lecturesValidades.length;
+
+  int get totalRessenyes {
+    final locals = ressenyes.length;
+    return locals > llibre.totalRessenyes ? locals : llibre.totalRessenyes;
+  }
+
+  int get sumaValoracions {
+    final sumaLocal = ressenyes.fold<int>(
+      0,
+      (total, lectura) => total + lectura.valoracio,
+    );
+
+    return sumaLocal > llibre.sumaValoracions
+        ? sumaLocal
+        : llibre.sumaValoracions;
+  }
+
+  double get valoracioMitjana {
+    final valorades = ressenyes.where((lectura) => lectura.valoracio > 0);
+
+    if (valorades.isEmpty) {
+      return 0;
+    }
+
+    final suma = valorades.fold<int>(
+      0,
+      (total, lectura) => total + lectura.valoracio,
+    );
+
+    return suma / valorades.length;
+  }
+
+  String get valoracioText {
+    if (valoracioMitjana == 0) {
+      return AppTexts.catalegSenseValoracio;
+    }
+
+    return valoracioMitjana.toStringAsFixed(1);
+  }
+}

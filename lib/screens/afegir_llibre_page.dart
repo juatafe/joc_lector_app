@@ -1,0 +1,303 @@
+import 'package:flutter/material.dart';
+
+import '../i18n/app_texts.dart';
+import '../models/llibre.dart';
+import '../models/llibre_cataleg.dart';
+import '../services/cataleg_llibres_service.dart';
+
+class AfegirLlibrePage extends StatefulWidget {
+  const AfegirLlibrePage({super.key});
+
+  @override
+  State<AfegirLlibrePage> createState() => _AfegirLlibrePageState();
+}
+
+class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
+  final _formKey = GlobalKey<FormState>();
+
+  final _cercaController = TextEditingController();
+  final _titolController = TextEditingController();
+  final _autorController = TextEditingController();
+  final _editorialController = TextEditingController();
+  final _isbnController = TextEditingController();
+  final _paginesController = TextEditingController();
+
+  List<LlibreCataleg> _resultats = [];
+  bool _mostrarManual = false;
+  bool _carregant = false;
+
+  @override
+  void dispose() {
+    _cercaController.dispose();
+    _titolController.dispose();
+    _autorController.dispose();
+    _editorialController.dispose();
+    _isbnController.dispose();
+    _paginesController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _buscar(String text) async {
+    if (text.trim().isEmpty) {
+      setState(() {
+        _resultats = [];
+      });
+      return;
+    }
+
+    final resultats = await CatalegLlibresService.buscar(text);
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _resultats = resultats;
+    });
+  }
+
+  void _seleccionarLlibreCataleg(LlibreCataleg llibreCataleg) {
+    Navigator.of(context).pop(
+      Llibre(
+        llibreId: llibreCataleg.id,
+        titol: llibreCataleg.titol,
+        autor: llibreCataleg.autor,
+        pagines: llibreCataleg.pagines,
+        isbn: llibreCataleg.isbn,
+        editorial: llibreCataleg.editorial,
+        portadaUrl: llibreCataleg.portadaUrl,
+        portadaLocalPath: llibreCataleg.portadaLocalPath,
+      ),
+    );
+  }
+
+  Future<void> _guardarManual() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    setState(() {
+      _carregant = true;
+    });
+
+    final titol = _titolController.text.trim();
+    final autor = _autorController.text.trim();
+    final editorial = _editorialController.text.trim();
+    final isbn = _isbnController.text.trim();
+    final pagines = int.parse(_paginesController.text.trim());
+
+    final llibreNou = Llibre(
+      titol: titol,
+      autor: autor,
+      pagines: pagines,
+      isbn: isbn,
+      editorial: editorial,
+    );
+
+    final fitxaCataleg = await CatalegLlibresService.obtenirOCrearDesDeLectura(
+      llibreNou,
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _carregant = false;
+    });
+
+    Navigator.of(context).pop(
+      llibreNou.copyWith(
+        llibreId: fitxaCataleg.id,
+        titol: fitxaCataleg.titol,
+        autor: fitxaCataleg.autor,
+        pagines: fitxaCataleg.pagines,
+        isbn: fitxaCataleg.isbn,
+        editorial: fitxaCataleg.editorial,
+        portadaUrl: fitxaCataleg.portadaUrl,
+        portadaLocalPath: fitxaCataleg.portadaLocalPath,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F3E8),
+      appBar: AppBar(
+        title: const Text(AppTexts.registrarTitle),
+        backgroundColor: const Color(0xFFF7F3E8),
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Icon(
+                  Icons.add_circle_rounded,
+                  size: 80,
+                  color: Color(0xFF3F7D58),
+                ),
+                const SizedBox(height: 24),
+                TextField(
+                  controller: _cercaController,
+                  decoration: const InputDecoration(
+                    labelText: AppTexts.catalegBuscar,
+                    hintText: AppTexts.catalegBuscarHint,
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.search_rounded),
+                  ),
+                  onChanged: _buscar,
+                ),
+                const SizedBox(height: 12),
+                if (_resultats.isNotEmpty)
+                  ..._resultats.map(
+                    (llibre) => Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        leading: const Icon(Icons.menu_book_rounded),
+                        title: Text(llibre.titol),
+                        subtitle: Text(
+                          '${llibre.autor} · ${llibre.pagines} pàgines'
+                          '${llibre.editorial.trim().isNotEmpty ? '\n${AppTexts.catalegEditorialLabel}: ${llibre.editorial}' : ''}'
+                          '${llibre.isbn.trim().isNotEmpty ? '\n${AppTexts.catalegIsbnLabel}: ${llibre.isbn}' : ''}',
+                        ),
+                        isThreeLine:
+                            llibre.editorial.trim().isNotEmpty ||
+                            llibre.isbn.trim().isNotEmpty,
+                        trailing: llibre.pendentRevisio
+                            ? const Chip(
+                                label: Text(AppTexts.catalegPendentRevisio),
+                                visualDensity: VisualDensity.compact,
+                              )
+                            : null,
+                        onTap: () => _seleccionarLlibreCataleg(llibre),
+                      ),
+                    ),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _mostrarManual = true;
+                    });
+                  },
+                  icon: const Icon(Icons.edit_rounded),
+                  label: const Text(AppTexts.catalegNoTrobatAfegir),
+                ),
+                if (_mostrarManual) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    AppTexts.nouLlibre,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _titolController,
+                    decoration: const InputDecoration(
+                      labelText: AppTexts.titolLabel,
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.menu_book_rounded),
+                    ),
+                    validator: (value) {
+                      if (!_mostrarManual) {
+                        return null;
+                      }
+
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Escriu el títol del llibre.';
+                      }
+
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _autorController,
+                    decoration: const InputDecoration(
+                      labelText: AppTexts.autorLabel,
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.person_rounded),
+                    ),
+                    validator: (value) {
+                      if (!_mostrarManual) {
+                        return null;
+                      }
+
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Escriu l’autor o autora.';
+                      }
+
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _editorialController,
+                    decoration: const InputDecoration(
+                      labelText: AppTexts.catalegEditorialLabel,
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.business_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _isbnController,
+                    decoration: const InputDecoration(
+                      labelText: AppTexts.catalegIsbnLabel,
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.qr_code_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _paginesController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: AppTexts.paginesLabel,
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.numbers_rounded),
+                    ),
+                    validator: (value) {
+                      if (!_mostrarManual) {
+                        return null;
+                      }
+
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Escriu el nombre de pàgines.';
+                      }
+
+                      final pagines = int.tryParse(value.trim());
+
+                      if (pagines == null || pagines <= 0) {
+                        return 'Escriu un número vàlid.';
+                      }
+
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  FilledButton.icon(
+                    onPressed: _carregant ? null : _guardarManual,
+                    icon: _carregant
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.save_rounded),
+                    label: const Text(AppTexts.guardaLlibre),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

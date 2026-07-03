@@ -1,0 +1,270 @@
+import '../models/docent_session.dart';
+import 'api_client.dart';
+import 'auth_storage_service.dart';
+
+class DocentAuthService {
+  const DocentAuthService({this.client = const ApiClient()});
+
+  final ApiClient client;
+
+  Future<void> demanarCodi(String email) async {
+    final emailNet = email.trim();
+
+    _validaEmail(emailNet);
+
+    final data = await _postFirst(
+      const [
+        '/joc_lector/api/professor/demanar_codi',
+        '/joc_lector/api/professor/enviar_codi',
+        '/joc_lector/api/docent/demanar_codi',
+        '/joc_lector/api/docent/enviar_codi',
+      ],
+      body: {
+        'email': emailNet,
+        'professor_email': emailNet,
+        'email_professional': emailNet,
+        'teacher_email': emailNet,
+      },
+    );
+
+    _ensureOk(data);
+  }
+
+  Future<void> demanarCodiAcces(String email) {
+    return demanarCodi(email);
+  }
+
+  Future<DocentSession> verificarCodi({
+    required String email,
+    required String codi,
+  }) async {
+    final emailNet = email.trim();
+    final codiNet = codi.trim();
+
+    _validaEmail(emailNet);
+
+    final data = await _postFirst(
+      const [
+        '/joc_lector/api/professor/verificar_codi',
+        '/joc_lector/api/professor/login_codi',
+        '/joc_lector/api/docent/verificar_codi',
+        '/joc_lector/api/docent/login_codi',
+      ],
+      body: {
+        'email': emailNet,
+        'professor_email': emailNet,
+        'email_professional': emailNet,
+        'teacher_email': emailNet,
+        'codi': codiNet,
+        'code': codiNet,
+        'verification_code': codiNet,
+      },
+    );
+
+    _ensureOk(data);
+
+    final session = DocentSession(
+      accessToken: _readToken(data),
+      docentId: _readInt(_nested(data, const ['professor', 'docent', 'user'])),
+      centreId: _readInt(_nested(data, const ['centre'])),
+      email: _readString(
+        data['email'] ??
+            _nestedValue(data, const ['professor', 'email']) ??
+            _nestedValue(data, const ['docent', 'email']) ??
+            emailNet,
+      ),
+      rol: _readString(
+        data['rol'] ??
+            data['role'] ??
+            _nestedValue(data, const ['professor', 'rol']) ??
+            'docent',
+      ),
+      dataLogin: DateTime.now().toIso8601String(),
+    );
+
+    if (session.accessToken.trim().isEmpty) {
+      throw const ApiClientException('No s’ha rebut cap token docent.');
+    }
+
+    await AuthStorageService.guardarSessio(session);
+
+    return session;
+  }
+
+  Future<DocentSession?> carregarSessio() {
+    return AuthStorageService.carregarSessio();
+  }
+
+  Future<DocentSession?> sessioActual() {
+    return AuthStorageService.carregarSessio();
+  }
+
+  Future<void> tancarSessio() {
+    return AuthStorageService.eliminarSessio();
+  }
+
+  void _validaEmail(String email) {
+    if (email.isEmpty || !email.contains('@')) {
+      throw const ApiClientException('Escriu un correu vàlid.');
+    }
+  }
+
+  Future<Map<String, dynamic>> _postFirst(
+    List<String> paths, {
+    required Map<String, dynamic> body,
+  }) async {
+    ApiClientException? lastError;
+
+    for (final path in paths) {
+      try {
+        return await client.postJson(path, body: body);
+      } on ApiClientException catch (error) {
+        lastError = error;
+
+        if (error.statusCode != 404 && error.statusCode != 405) {
+          rethrow;
+        }
+      }
+    }
+
+    if (lastError != null &&
+        (lastError.statusCode == 404 || lastError.statusCode == 405)) {
+      throw const ApiClientException(
+        'El servidor encara no té activat l’enviament de codis docents.',
+      );
+    }
+
+    throw lastError ??
+        const ApiClientException(
+          'El servidor encara no té activat l’enviament de codis docents.',
+        );
+  }
+
+  void _ensureOk(Map<String, dynamic> data) {
+    if (data['ok'] == true || data['success'] == true) {
+      return;
+    }
+
+    final status = _readString(data['status']).trim().toLowerCase();
+    if (status == 'ok' || status == 'success' || status == 'done') {
+      return;
+    }
+
+    final message = _messageBackend(data);
+    throw ApiClientException(
+      message.isEmpty ? 'No s’ha pogut completar l’operació docent.' : message,
+    );
+  }
+
+  String _messageBackend(Map<String, dynamic> data) {
+    final message = _readString(data['message']).trim();
+    if (message.isNotEmpty) {
+      return message;
+    }
+
+    final detail = _readString(data['detail']).trim();
+    if (detail.isNotEmpty) {
+      return detail;
+    }
+
+    final error = data['error'];
+    if (error is String) {
+      return error.trim();
+    }
+
+    if (error is Map) {
+      final errorMap = Map<String, dynamic>.from(error);
+      final nested = _readString(errorMap['message']).trim();
+      if (nested.isNotEmpty) {
+        return nested;
+      }
+
+      return _readString(errorMap['detail']).trim();
+    }
+
+    return '';
+  }
+
+  String _readToken(Map<String, dynamic> data) {
+    final token = _readString(
+      data['access_token'] ??
+          data['token'] ??
+          data['docent_token'] ??
+          data['professor_token'],
+    ).trim();
+
+    if (token.isNotEmpty && !token.startsWith('{')) {
+      return _normalizeBearerToken(token);
+    }
+
+    final tokenMap = _asMap(data['token']) ?? _asMap(data['docent_token']);
+    return _normalizeBearerToken(
+      _readString(tokenMap?['access_token'] ?? tokenMap?['token']),
+    );
+  }
+
+  String _normalizeBearerToken(String token) {
+    final value = token.trim();
+
+    if (value.toLowerCase().startsWith('bearer ')) {
+      return value.substring(7).trim();
+    }
+
+    return value;
+  }
+
+  dynamic _nestedValue(Map<String, dynamic> data, List<String> path) {
+    dynamic current = data;
+
+    for (final key in path) {
+      if (current is! Map) {
+        return null;
+      }
+
+      current = current[key];
+    }
+
+    return current;
+  }
+
+  Map<String, dynamic>? _nested(Map<String, dynamic> data, List<String> keys) {
+    for (final key in keys) {
+      final map = _asMap(data[key]);
+      if (map != null) {
+        return map;
+      }
+    }
+
+    return null;
+  }
+
+  Map<String, dynamic>? _asMap(dynamic value) {
+    if (value is Map) {
+      return Map<String, dynamic>.from(value);
+    }
+
+    return null;
+  }
+
+  int? _readInt(Map<String, dynamic>? data) {
+    if (data == null) {
+      return null;
+    }
+
+    final value = data['id'] ?? data['user_id'] ?? data['professor_id'];
+
+    if (value is int) {
+      return value;
+    }
+
+    return int.tryParse(_readString(value));
+  }
+
+  String _readString(dynamic value) {
+    if (value == null) {
+      return '';
+    }
+
+    return value.toString();
+  }
+}
