@@ -2,11 +2,53 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/classe_lectora.dart';
+import '../services/classes_storage_service.dart';
+import '../services/docent_auth_service.dart';
 
-class ProfessorAlumnesPage extends StatelessWidget {
+class ProfessorAlumnesPage extends StatefulWidget {
   const ProfessorAlumnesPage({super.key, required this.classe});
 
   final ClasseLectora classe;
+
+  @override
+  State<ProfessorAlumnesPage> createState() => _ProfessorAlumnesPageState();
+}
+
+class _ProfessorAlumnesPageState extends State<ProfessorAlumnesPage> {
+  late ClasseLectora _classe;
+  bool _carregant = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _classe = widget.classe;
+    if (_classe.alumnes.isEmpty &&
+        (_classe.serverId.isNotEmpty || _classe.codi.isNotEmpty)) {
+      _carregarAlumnesServidor();
+    }
+  }
+
+  Future<void> _carregarAlumnesServidor() async {
+    if (!mounted) return;
+    setState(() => _carregant = true);
+
+    final alumnes = await DocentAuthService().carregarAlumnesClasse(
+      classeId: _classe.serverId,
+      codiClasse: _classe.codi,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _carregant = false;
+      if (alumnes.isNotEmpty) {
+        _classe = _classe.copyWith(alumnes: alumnes);
+      }
+    });
+
+    if (alumnes.isNotEmpty) {
+      await ClassesStorageService.actualitzarClasse(_classe);
+    }
+  }
 
   Future<void> _copiarCodi(BuildContext context, AlumneClasse alumne) async {
     await Clipboard.setData(ClipboardData(text: alumne.codiAcces));
@@ -19,11 +61,11 @@ class ProfessorAlumnesPage extends StatelessWidget {
   }
 
   Future<void> _copiarTots(BuildContext context) async {
-    final text = classe.alumnes
+    final text = _classe.alumnes
         .map((alumne) {
           final ordre = alumne.ordre.toString().padLeft(2, '0');
 
-          return '$ordre · ${alumne.idLlista} · ${alumne.etiqueta} · ${alumne.codiAcces}';
+          return '$ordre · ${alumne.usuariApp} · ${alumne.etiqueta} · ${alumne.codiAcces}';
         })
         .join('\n');
 
@@ -45,14 +87,15 @@ class ProfessorAlumnesPage extends StatelessWidget {
   }
 
   Future<void> _copiarEtiquetes(BuildContext context) async {
-    final etiquetes = classe.alumnes
+    final etiquetes = _classe.alumnes
         .map((alumne) {
           final ordre = alumne.ordre.toString().padLeft(2, '0');
 
           return '''
 <div class="etiqueta">
-  <div class="classe">${_htmlEscape(classe.nom)}</div>
-  <div><strong>Usuari:</strong> ${_htmlEscape(alumne.idLlista)} · ${_htmlEscape(alumne.etiqueta)}</div>
+  <div class="classe">${_htmlEscape(_classe.nom)}</div>
+  <div><strong>Usuari:</strong> ${_htmlEscape(alumne.usuariApp)}</div>
+  <div><strong>Àlies lector:</strong> ${_htmlEscape(alumne.etiqueta)}</div>
   <div><strong>Codi:</strong> ${_htmlEscape(alumne.codiAcces)}</div>
   <div class="ordre">#${_htmlEscape(ordre)}</div>
 </div>''';
@@ -126,14 +169,14 @@ $etiquetes
   void _mostrarCredencial(BuildContext context, AlumneClasse alumne) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => _CredencialAlumnePage(classe: classe, alumne: alumne),
+        builder: (_) => _CredencialAlumnePage(classe: _classe, alumne: alumne),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final alumnes = classe.alumnes;
+    final alumnes = _classe.alumnes;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F3E8),
@@ -166,7 +209,7 @@ $etiquetes
               ),
               const SizedBox(height: 16),
               Text(
-                classe.nom,
+                _classe.nom,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.bold,
@@ -174,7 +217,7 @@ $etiquetes
               ),
               const SizedBox(height: 8),
               Text(
-                '${classe.curs} · ${alumnes.length} alumnes',
+                '${_classe.curs} · ${_classe.totalAlumnes} alumnes',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
@@ -189,11 +232,24 @@ $etiquetes
               ),
               const SizedBox(height: 12),
               Expanded(
-                child: alumnes.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'Esta classe no té codis generats.',
-                          textAlign: TextAlign.center,
+                child: _carregant
+                    ? const Center(child: CircularProgressIndicator())
+                    : alumnes.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'Esta classe no té codis guardats al servidor.',
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton.icon(
+                              onPressed: _carregarAlumnesServidor,
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: const Text('Tornar a carregar'),
+                            ),
+                          ],
                         ),
                       )
                     : ListView.builder(
@@ -210,15 +266,14 @@ $etiquetes
                                 foregroundColor: Colors.white,
                                 child: Text(ordre),
                               ),
-                              title: Text(
-                                '${alumne.idLlista} · ${alumne.etiqueta}',
-                              ),
+                              title: Text(alumne.usuariApp),
                               subtitle: Text(
-                                alumne.codiAcces,
+                                '${alumne.etiqueta}\n${alumne.codiAcces}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
+                              isThreeLine: true,
                               trailing: IconButton(
                                 icon: const Icon(Icons.copy_rounded),
                                 onPressed: () => _copiarCodi(context, alumne),
@@ -311,10 +366,12 @@ class _CredencialAlumnePage extends StatelessWidget {
                       const SizedBox(height: 16),
                       const Text('Usuari'),
                       Text(
-                        '${alumne.idLlista} · ${alumne.etiqueta}',
+                        alumne.usuariApp,
                         style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(fontWeight: FontWeight.w800),
                       ),
+                      const SizedBox(height: 8),
+                      Text('Àlies lector: ${alumne.etiqueta}'),
                       const SizedBox(height: 22),
                       const Text('Codi'),
                       SelectableText(

@@ -221,7 +221,8 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
   void _obrirAlumnes() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ProfessorAlumnesPage(classe: widget.classe),
+        builder: (_) =>
+            ProfessorAlumnesPage(classe: _classeServidor ?? widget.classe),
       ),
     );
   }
@@ -554,14 +555,14 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
                         ),
                       ),
                       title: Text(
-                        '${alumne.idLlista} · ${alumne.etiqueta}',
+                        alumne.usuariApp,
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           color: JocColors.darkGreen,
                         ),
                       ),
                       subtitle: Text(
-                        alumne.codiAcces,
+                        '${alumne.etiqueta}\n${alumne.codiAcces}',
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 12,
@@ -569,6 +570,7 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
                           letterSpacing: 1,
                         ),
                       ),
+                      isThreeLine: true,
                       trailing: const Icon(
                         Icons.chevron_right_rounded,
                         color: JocColors.green,

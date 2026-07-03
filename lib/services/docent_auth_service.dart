@@ -187,7 +187,22 @@ class DocentAuthService {
       throw const ApiClientException('El servidor no ha retornat la classe.');
     }
 
-    return ClasseLectora.fromJson(rawClasse);
+    final classe = ClasseLectora.fromJson(rawClasse);
+    final rawAlumnes = data['alumnes'] ?? data['students'];
+
+    if (classe.alumnes.isNotEmpty || rawAlumnes is! List) {
+      return classe;
+    }
+
+    final alumnes = rawAlumnes
+        .whereType<Map>()
+        .map((item) => AlumneClasse.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+
+    return classe.copyWith(
+      alumnes: alumnes,
+      alumneCount: alumnes.isNotEmpty ? alumnes.length : classe.alumneCount,
+    );
   }
 
   Future<List<ClasseLectora>> carregarClassesProfessor() async {
@@ -240,6 +255,41 @@ class DocentAuthService {
     );
 
     _ensureOk(data);
+  }
+
+  Future<List<AlumneClasse>> carregarAlumnesClasse({
+    required String classeId,
+    String codiClasse = '',
+  }) async {
+    final body = <String, dynamic>{};
+    if (classeId.isNotEmpty) {
+      body['classe_id'] = classeId;
+      body['server_id'] = classeId;
+    }
+    if (codiClasse.isNotEmpty) {
+      body['codi_classe'] = codiClasse;
+      body['codi_acces'] = codiClasse;
+    }
+
+    try {
+      final data = await client.postJson(
+        '/joc_lector/api/professor/classe/alumnes',
+        body: body,
+        autenticat: true,
+      );
+
+      if (data['ok'] != true) return const [];
+
+      final rawAlumnes = data['alumnes'];
+      if (rawAlumnes is! List) return const [];
+
+      return rawAlumnes
+          .whereType<Map>()
+          .map((item) => AlumneClasse.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
   }
 
   void _validaEmail(String email) {

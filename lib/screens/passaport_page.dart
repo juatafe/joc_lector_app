@@ -43,6 +43,67 @@ class _PassaportPageState extends State<PassaportPage> {
     return widget.codiClasse;
   }
 
+  String get _usuariApp {
+    final id = widget.alumneId.trim().toLowerCase();
+    final alias = _aliasUsuari(widget.alumneEtiqueta);
+
+    if (id.isNotEmpty && alias.isNotEmpty) {
+      return '$id-$alias';
+    }
+
+    final desDeCodi = _usuariDesDeCodiAcces(widget.codiAcces);
+    if (desDeCodi.isNotEmpty) {
+      return desDeCodi;
+    }
+
+    return id;
+  }
+
+  String _usuariDesDeCodiAcces(String codi) {
+    final parts = codi.trim().split('-');
+
+    if (parts.length < 2) {
+      return '';
+    }
+
+    final alias = _aliasUsuari(parts.first);
+    final ordre = int.tryParse(parts[1]);
+
+    if (alias.isEmpty || ordre == null) {
+      return '';
+    }
+
+    return 'id${ordre.toString().padLeft(2, '0')}-$alias';
+  }
+
+  String _aliasUsuari(String text) {
+    const accents = {
+      'à': 'a',
+      'á': 'a',
+      'è': 'e',
+      'é': 'e',
+      'í': 'i',
+      'ï': 'i',
+      'ò': 'o',
+      'ó': 'o',
+      'ú': 'u',
+      'ü': 'u',
+      'ç': 'c',
+    };
+
+    var resultat = text.toLowerCase();
+    resultat = resultat.replaceAll(RegExp(r'\bid\s*0*\d+\b'), '');
+    resultat = resultat.replaceAll('·', ' ');
+
+    accents.forEach((origen, desti) {
+      resultat = resultat.replaceAll(origen, desti);
+    });
+
+    return resultat
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+  }
+
   @override
   void initState() {
     super.initState();
@@ -715,7 +776,7 @@ class _PassaportPageState extends State<PassaportPage> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        widget.codiClasse,
+                        _usuariApp.isNotEmpty ? _usuariApp : widget.codiClasse,
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.headlineMedium
                             ?.copyWith(
@@ -723,6 +784,14 @@ class _PassaportPageState extends State<PassaportPage> {
                               color: const Color(0xFF3F7D58),
                             ),
                       ),
+                      if (_usuariApp.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Classe: ${widget.codiClasse}',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
                       const SizedBox(height: 16),
 
                       Card(

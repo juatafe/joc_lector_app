@@ -192,6 +192,8 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
           await _anarPassaport(
             codiClasse: resultatOdoo.classe.codi,
             codiAcces: resultatOdoo.alumne.codiAcces,
+            alumneId: resultatOdoo.alumne.idLlista,
+            alumneEtiqueta: resultatOdoo.alumne.etiqueta,
           );
           return;
         }
@@ -214,6 +216,8 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
             await _anarPassaport(
               codiClasse: resultatLocalFiltrat.classe.codi,
               codiAcces: resultatLocalFiltrat.alumne.codiAcces,
+              alumneId: resultatLocalFiltrat.alumne.idLlista,
+              alumneEtiqueta: resultatLocalFiltrat.alumne.etiqueta,
             );
           }
 
@@ -245,6 +249,8 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
             await _anarPassaport(
               codiClasse: resultatLocalFiltrat.classe.codi,
               codiAcces: resultatLocalFiltrat.alumne.codiAcces,
+              alumneId: resultatLocalFiltrat.alumne.idLlista,
+              alumneEtiqueta: resultatLocalFiltrat.alumne.etiqueta,
             );
           }
 
@@ -286,6 +292,8 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
     await _anarPassaport(
       codiClasse: resultatLocalFiltrat.classe.codi,
       codiAcces: resultatLocalFiltrat.alumne.codiAcces,
+      alumneId: resultatLocalFiltrat.alumne.idLlista,
+      alumneEtiqueta: resultatLocalFiltrat.alumne.etiqueta,
     );
   }
 
@@ -324,11 +332,17 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
   Future<void> _anarPassaport({
     required String codiClasse,
     required String codiAcces,
+    String alumneId = '',
+    String alumneEtiqueta = '',
   }) async {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) =>
-            PassaportPage(codiClasse: codiClasse, codiAcces: codiAcces),
+        builder: (_) => PassaportPage(
+          codiClasse: codiClasse,
+          codiAcces: codiAcces,
+          alumneId: alumneId,
+          alumneEtiqueta: alumneEtiqueta,
+        ),
       ),
     );
   }

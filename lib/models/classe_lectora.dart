@@ -15,7 +15,29 @@ class AlumneClasse {
   final bool actiu;
   final String dataActivacio;
 
-  String get etiqueta => '$animal ${ordre.toString().padLeft(2, '0')}';
+  String get ordreText => ordre > 0 ? ordre.toString().padLeft(2, '0') : '';
+
+  String get usuariApp {
+    final id = idLlista.trim().toLowerCase();
+    final alias = _normalitzarUsuari(animal);
+
+    if (id.isNotEmpty && alias.isNotEmpty) {
+      return '$id-$alias';
+    }
+
+    return id.isNotEmpty ? id : alias;
+  }
+
+  String get etiqueta {
+    final alias = animal.trim();
+    final id = idLlista.trim();
+
+    if (alias.isNotEmpty && id.isNotEmpty) {
+      return '$alias · $id';
+    }
+
+    return alias.isNotEmpty ? alias : id;
+  }
 
   AlumneClasse copyWith({
     int? ordre,
@@ -47,14 +69,22 @@ class AlumneClasse {
   }
 
   factory AlumneClasse.fromJson(Map<String, dynamic> json) {
+    final name = _readString(
+      json['name'] ?? json['usuari'] ?? json['nom_visible'] ?? json['alias'],
+    );
+    final ordre = _readInt(json['ordre'] ?? json['order'] ?? json['position']);
+    final idLlista = _readString(
+      json['idLlista'] ??
+          json['studentLocalId'] ??
+          json['student_id'] ??
+          json['id_llista'],
+    );
+    final animal = _readString(json['animal'] ?? json['alias_lector']);
+
     return AlumneClasse(
-      ordre: _readInt(json['ordre']),
-      idLlista: _readString(
-        json['idLlista'] ?? json['studentLocalId'] ?? json['id'],
-      ),
-      animal: _readString(
-        json['animal'] ?? json['alias'] ?? json['nom_visible'],
-      ),
+      ordre: ordre > 0 ? ordre : _ordreDesDeText(idLlista, name),
+      idLlista: idLlista.isNotEmpty ? idLlista : _idDesDeText(name),
+      animal: animal.isNotEmpty ? animal : _aliasDesDeText(name),
       codiAcces: _readString(
         json['codiAcces'] ??
             json['accessCode'] ??
@@ -66,6 +96,86 @@ class AlumneClasse {
       dataActivacio: _readString(json['dataActivacio'] ?? json['activatedAt']),
     );
   }
+}
+
+String _idDesDeText(String text) {
+  final net = text.trim();
+  final match = RegExp(
+    r'\bid\s*0*(\d+)\b',
+    caseSensitive: false,
+  ).firstMatch(net.replaceAll('-', ' '));
+
+  if (match == null) {
+    return '';
+  }
+
+  final numero = int.tryParse(match.group(1) ?? '');
+  if (numero == null) {
+    return '';
+  }
+
+  return 'id${numero.toString().padLeft(2, '0')}';
+}
+
+int _ordreDesDeText(String idLlista, String name) {
+  final id = idLlista.trim().isNotEmpty ? idLlista : _idDesDeText(name);
+  final match = RegExp(r'(\d+)').firstMatch(id);
+
+  if (match == null) {
+    return 0;
+  }
+
+  return int.tryParse(match.group(1) ?? '') ?? 0;
+}
+
+String _aliasDesDeText(String text) {
+  var net = text.trim();
+
+  if (net.isEmpty) {
+    return '';
+  }
+
+  net = net.replaceAll(RegExp(r'\bid\s*0*\d+\b', caseSensitive: false), '');
+  net = net.replaceAll(RegExp(r'[-·]+'), ' ');
+  net = net.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  if (net.isEmpty) {
+    return '';
+  }
+
+  return net
+      .split(' ')
+      .map((part) {
+        if (part.isEmpty) return part;
+        return part[0].toUpperCase() + part.substring(1).toLowerCase();
+      })
+      .join(' ');
+}
+
+String _normalitzarUsuari(String text) {
+  const accents = {
+    'à': 'a',
+    'á': 'a',
+    'è': 'e',
+    'é': 'e',
+    'í': 'i',
+    'ï': 'i',
+    'ò': 'o',
+    'ó': 'o',
+    'ú': 'u',
+    'ü': 'u',
+    'ç': 'c',
+  };
+
+  var resultat = text.trim().toLowerCase();
+
+  accents.forEach((origen, desti) {
+    resultat = resultat.replaceAll(origen, desti);
+  });
+
+  return resultat
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
 }
 
 class ClasseLectora {

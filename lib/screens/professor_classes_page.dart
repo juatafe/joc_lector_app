@@ -66,15 +66,16 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
   }
 
   Future<void> _carregarClasses() async {
+    final classesLocals = await ClassesStorageService.carregarClasses();
     List<ClasseLectora> classes;
 
     try {
       final classesServidor = await const DocentAuthService()
           .carregarClassesProfessor();
-      classes = classesServidor;
+      classes = _fusionarClasses(classesLocals, classesServidor);
       await ClassesStorageService.guardarClasses(classes);
     } catch (_) {
-      classes = await ClassesStorageService.carregarClasses();
+      classes = classesLocals;
     }
 
     if (!mounted) return;
@@ -89,6 +90,55 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
 
   Future<void> _guardarClasses() async {
     await ClassesStorageService.guardarClasses(_classes);
+  }
+
+  List<ClasseLectora> _fusionarClasses(
+    List<ClasseLectora> locals,
+    List<ClasseLectora> servidor,
+  ) {
+    final resultat = [...locals];
+
+    for (final remota in servidor) {
+      final index = resultat.indexWhere(
+        (local) => _mateixaClasse(local, remota),
+      );
+
+      if (index == -1) {
+        resultat.add(remota);
+        continue;
+      }
+
+      final local = resultat[index];
+      resultat[index] = remota.copyWith(
+        alumnes: remota.alumnes.isNotEmpty ? remota.alumnes : local.alumnes,
+        alumneCount: remota.alumnes.isNotEmpty
+            ? remota.alumnes.length
+            : remota.alumneCount ?? local.alumneCount ?? local.alumnes.length,
+        codi: remota.codi.isNotEmpty ? remota.codi : local.codi,
+        dataCreacio: remota.dataCreacio.isNotEmpty
+            ? remota.dataCreacio
+            : local.dataCreacio,
+        centreId: remota.centreId.isNotEmpty ? remota.centreId : local.centreId,
+        docentEmail: remota.docentEmail.isNotEmpty
+            ? remota.docentEmail
+            : local.docentEmail,
+      );
+    }
+
+    return resultat;
+  }
+
+  bool _mateixaClasse(ClasseLectora a, ClasseLectora b) {
+    if (a.serverId.isNotEmpty && b.serverId.isNotEmpty) {
+      return a.serverId == b.serverId;
+    }
+
+    if (a.codi.trim().isNotEmpty && b.codi.trim().isNotEmpty) {
+      return a.codi.trim().toUpperCase() == b.codi.trim().toUpperCase();
+    }
+
+    return _netejaCodi(a.nom) == _netejaCodi(b.nom) &&
+        _netejaCodi(a.curs) == _netejaCodi(b.curs);
   }
 
   String _generarCodiClasse() {
@@ -317,9 +367,7 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
         nombreAlumnes: novaClasse.alumnes.length,
         centreId: centreId,
         codiLocal: novaClasse.codi,
-        alumnesPayload: novaClasse.alumnes
-            .map((a) => a.toJson())
-            .toList(),
+        alumnesPayload: novaClasse.alumnes.map((a) => a.toJson()).toList(),
       );
 
       classeAmbVincle = classeServidor.copyWith(
@@ -373,7 +421,9 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
             color: Color(0xFF3F7D58),
             size: 48,
           ),
-          title: Text('${AppTexts.classeCreada} ${classeAmbVincle.totalAlumnes} ${AppTexts.codisIndividuals}'),
+          title: Text(
+            '${AppTexts.classeCreada} ${classeAmbVincle.totalAlumnes} ${AppTexts.codisIndividuals}',
+          ),
           content: const Text(AppTexts.classeCreadaMissatge),
           actions: [
             FilledButton(
@@ -529,7 +579,7 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
                                     title: Text(classe.nom),
                                     subtitle: Text(
                                       '${classe.curs}\n'
-                                      'Codi: ${classe.codi} · ${classe.alumnes.length} alumnes · ${_formatData(classe.dataCreacio)}',
+                                      'Codi: ${classe.codi} · ${classe.totalAlumnes} alumnes · ${_formatData(classe.dataCreacio)}',
                                     ),
                                     isThreeLine: true,
                                     trailing: PopupMenuButton<String>(
