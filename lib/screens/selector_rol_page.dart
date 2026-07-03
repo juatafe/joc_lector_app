@@ -73,6 +73,7 @@ class SelectorRolPage extends StatelessWidget {
                     ),
                   ),
                 ),
+                const _CompteButton(),
               ],
             );
           },
@@ -428,6 +429,42 @@ class _Peu extends StatelessWidget {
 class _DecoracioFons extends StatelessWidget {
   const _DecoracioFons();
 
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned(
+          top: -70,
+          left: -80,
+          child: Container(
+            width: 190,
+            height: 190,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFFB7D7A8).withValues(alpha: 0.35),
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: -100,
+          right: -70,
+          child: Container(
+            width: 230,
+            height: 230,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFFB7D7A8).withValues(alpha: 0.28),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CompteButton extends StatelessWidget {
+  const _CompteButton();
+
   Future<void> _obrirCompte(BuildContext context) async {
     final session = await AuthStorageService.carregarSessio();
 
@@ -484,56 +521,28 @@ class _DecoracioFons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Positioned(
-          top: -70,
-          left: -80,
-          child: Container(
-            width: 190,
-            height: 190,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xFFB7D7A8).withValues(alpha: 0.35),
-            ),
+    return Positioned(
+      top: 76,
+      right: 26,
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.82),
+        shape: const CircleBorder(),
+        elevation: 6,
+        shadowColor: Colors.black.withValues(alpha: 0.16),
+        child: IconButton(
+          onPressed: () => _obrirCompte(context),
+          tooltip: AppTexts.docentLoginTitle,
+          icon: const Icon(
+            Icons.person_outline_rounded,
+            color: Color(0xFF2F7D4F),
+            size: 34,
           ),
-        ),
-        Positioned(
-          bottom: -100,
-          right: -70,
-          child: Container(
-            width: 230,
-            height: 230,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xFFB7D7A8).withValues(alpha: 0.28),
-            ),
-          ),
-        ),
-        Positioned(
-          top: 76,
-          right: 26,
-          child: Material(
-            color: Colors.white.withValues(alpha: 0.70),
+          style: IconButton.styleFrom(
+            fixedSize: const Size(64, 64),
             shape: const CircleBorder(),
-            elevation: 6,
-            shadowColor: Colors.black.withValues(alpha: 0.16),
-            child: IconButton(
-              onPressed: () => _obrirCompte(context),
-              tooltip: AppTexts.docentLoginTitle,
-              icon: const Icon(
-                Icons.person_outline_rounded,
-                color: Color(0xFF2F7D4F),
-                size: 34,
-              ),
-              style: IconButton.styleFrom(
-                fixedSize: const Size(64, 64),
-                shape: const CircleBorder(),
-              ),
-            ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
