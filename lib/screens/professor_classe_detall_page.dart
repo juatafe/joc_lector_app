@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../i18n/app_texts.dart';
 import '../models/classe_lectora.dart';
 import '../models/llibre.dart';
+import '../services/classes_storage_service.dart';
 import '../services/docent_auth_service.dart';
 import '../services/llibres_storage_service.dart';
 import '../theme/joc_colors.dart';
@@ -29,6 +30,7 @@ class ProfessorClasseDetallPage extends StatefulWidget {
 class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
   bool _carregant = true;
   bool _reenviantCredencials = false;
+  ClasseLectora? _classeServidor;
   int _totalLlibres = 0;
   int _pendents = 0;
   int _validats = 0;
@@ -93,7 +95,11 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
   }
 
   Future<void> _reenviarCredencials() async {
-    if (widget.classe.serverId.isEmpty) {
+    final classe = await _classeAmbServerId();
+
+    if (!mounted) return;
+
+    if (classe.serverId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text(AppTexts.credencialsClasseLocal)),
       );
@@ -106,8 +112,8 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
 
     try {
       await const DocentAuthService().reenviarCredencialsClasse(
-        codiClasse: widget.classe.codi,
-        classeId: widget.classe.serverId,
+        codiClasse: classe.codi,
+        classeId: classe.serverId,
       );
 
       if (!mounted) return;
@@ -128,6 +134,88 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
         });
       }
     }
+  }
+
+  Future<ClasseLectora> _classeAmbServerId() async {
+    final actual = _classeServidor ?? widget.classe;
+
+    if (actual.serverId.isNotEmpty) {
+      return actual;
+    }
+
+    try {
+      final classesServidor = await const DocentAuthService()
+          .carregarClassesProfessor();
+      final trobada = _trobarClasseServidor(classesServidor, widget.classe);
+
+      if (trobada == null) {
+        return actual;
+      }
+
+      final fusionada = trobada.copyWith(
+        alumnes: widget.classe.alumnes.isNotEmpty
+            ? widget.classe.alumnes
+            : trobada.alumnes,
+        docentEmail: widget.classe.docentEmail.isNotEmpty
+            ? widget.classe.docentEmail
+            : trobada.docentEmail,
+      );
+
+      await ClassesStorageService.actualitzarClasse(fusionada);
+
+      if (mounted) {
+        setState(() {
+          _classeServidor = fusionada;
+        });
+      }
+
+      return fusionada;
+    } catch (_) {
+      return actual;
+    }
+  }
+
+  ClasseLectora? _trobarClasseServidor(
+    List<ClasseLectora> classes,
+    ClasseLectora local,
+  ) {
+    for (final classe in classes) {
+      final mateixCodi =
+          classe.codi.trim().toUpperCase() == local.codi.trim().toUpperCase();
+      final mateixNomIGrup =
+          _normalitzar(local.nom) == _normalitzar(classe.nom) &&
+          _normalitzar(local.curs) == _normalitzar(classe.curs);
+
+      if (mateixCodi || mateixNomIGrup) {
+        return classe;
+      }
+    }
+
+    return null;
+  }
+
+  String _normalitzar(String text) {
+    const accents = {
+      'À': 'A',
+      'Á': 'A',
+      'È': 'E',
+      'É': 'E',
+      'Í': 'I',
+      'Ï': 'I',
+      'Ò': 'O',
+      'Ó': 'O',
+      'Ú': 'U',
+      'Ü': 'U',
+      'Ç': 'C',
+    };
+
+    var resultat = text.toUpperCase();
+
+    accents.forEach((origen, desti) {
+      resultat = resultat.replaceAll(origen, desti);
+    });
+
+    return resultat.replaceAll(RegExp(r'[^A-Z0-9]'), '');
   }
 
   void _obrirAlumnes() {
@@ -151,7 +239,7 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
 
   @override
   Widget build(BuildContext context) {
-    final classe = widget.classe;
+    final classe = _classeServidor ?? widget.classe;
     final tePendents = _pendents > 0;
 
     return JocPage(
