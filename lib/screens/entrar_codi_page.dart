@@ -15,7 +15,18 @@ import 'passaport_page.dart';
 import 'privacy_policy_page.dart';
 
 class EntrarCodiPage extends StatefulWidget {
-  const EntrarCodiPage({super.key});
+  const EntrarCodiPage({
+    super.key,
+    this.codiClasseInicial = '',
+    this.codiAlumneInicial = '',
+    this.nomVisibleInicial = '',
+    this.entradaAutomatica = false,
+  });
+
+  final String codiClasseInicial;
+  final String codiAlumneInicial;
+  final String nomVisibleInicial;
+  final bool entradaAutomatica;
 
   @override
   State<EntrarCodiPage> createState() => _EntrarCodiPageState();
@@ -25,14 +36,29 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
   final TextEditingController _codiController = TextEditingController();
   final TextEditingController _nomVisibleController = TextEditingController();
   final _institucionalService = InstitucionalOdooService();
+  late final String _codiClasseInicial = widget.codiClasseInicial
+      .trim()
+      .toUpperCase();
 
   bool _requerixPrivacitatPrimeraVinculacio = false;
   bool _acceptaPrivacitatPrimeraVinculacio = false;
+  bool _entradaAutomaticaIntentada = false;
+  bool _validant = false;
   String _privacyVersion = PrivacyConsentService.defaultPrivacyVersion;
 
   @override
   void initState() {
     super.initState();
+    final codiAlumne = widget.codiAlumneInicial.trim().toUpperCase();
+
+    if (widget.nomVisibleInicial.trim().isNotEmpty) {
+      _nomVisibleController.text = widget.nomVisibleInicial.trim();
+    }
+
+    if (codiAlumne.isNotEmpty) {
+      _codiController.text = codiAlumne;
+    }
+
     _carregarEstatPrivacitat();
   }
 
@@ -62,20 +88,65 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
           !teSessioOdooActiva;
       _privacyVersion = versio;
     });
+
+    _intentarEntradaAutomatica();
+  }
+
+  void _intentarEntradaAutomatica() {
+    if (_entradaAutomaticaIntentada ||
+        !widget.entradaAutomatica ||
+        _codiController.text.trim().isEmpty ||
+        _requerixPrivacitatPrimeraVinculacio) {
+      return;
+    }
+
+    _entradaAutomaticaIntentada = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _continuar();
+    });
   }
 
   Future<void> _continuar() async {
+    if (_validant) return;
+
     final codi = _codiController.text.trim().toUpperCase();
     final usuari = _nomVisibleController.text.trim();
+    final esEntradaQr = _codiClasseInicial.isNotEmpty;
 
-    if (usuari.isEmpty || codi.isEmpty) {
+    if (codi.isEmpty || (!esEntradaQr && usuari.isEmpty)) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text(AppTexts.campObligatori)));
       return;
     }
 
+    setState(() {
+      _validant = true;
+    });
+
+    try {
+      await _continuarAmbCodi(codi);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _validant = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _continuarAmbCodi(String codi) async {
+    final codiClasseQr = _codiClasseInicial;
+
     final resultatLocal = await ClassesStorageService.buscarPerCodiAlumne(codi);
+    final resultatLocalFiltrat =
+        resultatLocal != null &&
+            (codiClasseQr.isEmpty ||
+                resultatLocal.classe.codi.toUpperCase() == codiClasseQr)
+        ? resultatLocal
+        : null;
     final sync = OdooSyncService();
     final teBackend = await sync.teBackendConfigurat();
 
@@ -91,10 +162,9 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
       }
 
       try {
-        await sync.api.health();
-
         final resultatOdoo = await _buscarEnOdoo(
           codi,
+          codiClasse: codiClasseQr,
           privacyAccepted: true,
           privacyVersion: _privacyVersion,
         );
@@ -126,7 +196,7 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
           return;
         }
 
-        if (resultatLocal != null) {
+        if (resultatLocalFiltrat != null) {
           final continuarLocal = await _preguntarContinuarLocal(
             missatge:
                 'El codi no s’ha trobat al centre. Vols continuar en mode local/offline?',
@@ -135,15 +205,15 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
           if (continuarLocal == true) {
             await OdooBackendConfigService.netejarSessioAlumne();
             await _activarContextCodis(
-              codiClasse: resultatLocal.classe.codi,
-              codiAcces: resultatLocal.alumne.codiAcces,
+              codiClasse: resultatLocalFiltrat.classe.codi,
+              codiAcces: resultatLocalFiltrat.alumne.codiAcces,
             );
 
             if (!mounted) return;
 
             await _anarPassaport(
-              codiClasse: resultatLocal.classe.codi,
-              codiAcces: resultatLocal.alumne.codiAcces,
+              codiClasse: resultatLocalFiltrat.classe.codi,
+              codiAcces: resultatLocalFiltrat.alumne.codiAcces,
             );
           }
 
@@ -157,7 +227,7 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
         );
         return;
       } catch (_) {
-        if (resultatLocal != null) {
+        if (resultatLocalFiltrat != null) {
           final continuarLocal = await _preguntarContinuarLocal(
             missatge:
                 'Ara no hem pogut connectar amb el centre. Vols continuar en mode local/offline?',
@@ -166,15 +236,15 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
           if (continuarLocal == true) {
             await OdooBackendConfigService.netejarSessioAlumne();
             await _activarContextCodis(
-              codiClasse: resultatLocal.classe.codi,
-              codiAcces: resultatLocal.alumne.codiAcces,
+              codiClasse: resultatLocalFiltrat.classe.codi,
+              codiAcces: resultatLocalFiltrat.alumne.codiAcces,
             );
 
             if (!mounted) return;
 
             await _anarPassaport(
-              codiClasse: resultatLocal.classe.codi,
-              codiAcces: resultatLocal.alumne.codiAcces,
+              codiClasse: resultatLocalFiltrat.classe.codi,
+              codiAcces: resultatLocalFiltrat.alumne.codiAcces,
             );
           }
 
@@ -184,9 +254,11 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
         if (!mounted) return;
 
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'No s’ha pogut connectar amb el centre i no hi ha context local per a este codi.',
+              codiClasseQr.isEmpty
+                  ? 'No s’ha pogut connectar amb el centre i no hi ha context local per a este codi.'
+                  : 'No s’ha pogut connectar amb el centre per validar este QR. Revisa la connexió i torna-ho a intentar.',
             ),
           ),
         );
@@ -194,7 +266,7 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
       }
     }
 
-    if (resultatLocal == null) {
+    if (resultatLocalFiltrat == null) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -205,15 +277,15 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
 
     await OdooBackendConfigService.netejarSessioAlumne();
     await _activarContextCodis(
-      codiClasse: resultatLocal.classe.codi,
-      codiAcces: resultatLocal.alumne.codiAcces,
+      codiClasse: resultatLocalFiltrat.classe.codi,
+      codiAcces: resultatLocalFiltrat.alumne.codiAcces,
     );
 
     if (!mounted) return;
 
     await _anarPassaport(
-      codiClasse: resultatLocal.classe.codi,
-      codiAcces: resultatLocal.alumne.codiAcces,
+      codiClasse: resultatLocalFiltrat.classe.codi,
+      codiAcces: resultatLocalFiltrat.alumne.codiAcces,
     );
   }
 
@@ -263,6 +335,7 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
 
   Future<AccesAlumneOdoo?> _buscarEnOdoo(
     String codi, {
+    String codiClasse = '',
     required bool privacyAccepted,
     required String privacyVersion,
   }) async {
@@ -274,6 +347,7 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
 
     final acces = await sync.buscarAlumnePerCodi(
       codi,
+      codiClasse: codiClasse,
       nomVisible: _nomVisibleController.text,
       privacyAccepted: privacyAccepted,
       privacyVersion: privacyVersion,
@@ -364,107 +438,141 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
         ],
       ),
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Icon(
-                Icons.qr_code_rounded,
-                size: 80,
-                color: Color(0xFF3F7D58),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                AppTexts.entrarCodiLecturaTitle,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight:
+                  MediaQuery.sizeOf(context).height -
+                  MediaQuery.paddingOf(context).vertical -
+                  kToolbarHeight -
+                  48,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Icon(
+                  Icons.qr_code_rounded,
+                  size: 80,
+                  color: Color(0xFF3F7D58),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                AppTexts.entrarCodiLecturaSubtitle,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 10),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: const _PrivacyAlumnatText(),
+                const SizedBox(height: 24),
+                Text(
+                  AppTexts.entrarCodiLecturaTitle,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                AppTexts.importarPassaportDespresInfo,
-                textAlign: TextAlign.center,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: Colors.black54),
-              ),
-              const SizedBox(height: 32),
-              TextField(
-                controller: _codiController,
-                textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  labelText: AppTexts.codiLecturaLabel,
-                  hintText: AppTexts.codiLecturaHint,
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.tag_rounded),
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _nomVisibleController,
-                decoration: const InputDecoration(
-                  labelText: AppTexts.usuariAlumneLabel,
-                  hintText: AppTexts.usuariAlumneHint,
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.badge_rounded),
-                ),
-              ),
-              if (_requerixPrivacitatPrimeraVinculacio) ...[
                 const SizedBox(height: 12),
                 Text(
-                  AppTexts.privacyPrimeraVinculacioInfo,
+                  AppTexts.entrarCodiLecturaSubtitle,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 10),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: const _PrivacyAlumnatText(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  AppTexts.importarPassaportDespresInfo,
+                  textAlign: TextAlign.center,
                   style: Theme.of(
                     context,
                   ).textTheme.bodySmall?.copyWith(color: Colors.black54),
                 ),
-                CheckboxListTile(
-                  value: _acceptaPrivacitatPrimeraVinculacio,
-                  onChanged: (value) {
-                    setState(() {
-                      _acceptaPrivacitatPrimeraVinculacio = value ?? false;
-                    });
-                  },
-                  controlAffinity: ListTileControlAffinity.leading,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(AppTexts.privacyAcceptarCheck),
+                const SizedBox(height: 32),
+                TextField(
+                  controller: _nomVisibleController,
+                  enabled: !_validant,
+                  decoration: const InputDecoration(
+                    labelText: AppTexts.usuariAlumneLabel,
+                    hintText: AppTexts.usuariAlumneHint,
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.badge_rounded),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _codiController,
+                  enabled: !_validant,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    labelText: AppTexts.codiLecturaLabel,
+                    hintText: AppTexts.codiLecturaHint,
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.tag_rounded),
+                  ),
+                ),
+                if (_requerixPrivacitatPrimeraVinculacio) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    AppTexts.privacyPrimeraVinculacioInfo,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: Colors.black54),
+                  ),
+                  CheckboxListTile(
+                    value: _acceptaPrivacitatPrimeraVinculacio,
+                    onChanged: _validant
+                        ? null
+                        : (value) {
+                            setState(() {
+                              _acceptaPrivacitatPrimeraVinculacio =
+                                  value ?? false;
+                            });
+                          },
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(AppTexts.privacyAcceptarCheck),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 48),
+                    child: Text(
+                      AppTexts.privacyMenorsInfo,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Colors.black45,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
+                ],
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _validant
+                        ? null
+                        : () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const PrivacyPolicyPage(),
+                              ),
+                            );
+                          },
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    label: const Text(AppTexts.privacyLlegir),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: _validant ? null : _continuar,
+                  icon: _validant
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.login_rounded),
+                  label: Text(
+                    _validant ? 'Entrant...' : AppTexts.entrarAmbUsuariICodi,
+                  ),
                 ),
               ],
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const PrivacyPolicyPage(),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.open_in_new_rounded),
-                  label: const Text(AppTexts.privacyLlegir),
-                ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: _continuar,
-                icon: const Icon(Icons.login_rounded),
-                label: const Text(AppTexts.entrarAmbUsuariICodi),
-              ),
-            ],
+            ),
           ),
         ),
       ),

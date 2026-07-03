@@ -26,27 +26,30 @@ class AppTexts {
   static const projecteManifestButton = 'Estimem l’escola pública';
   static const escolaPublicaTitle = 'Estimem l’escola pública';
   static const escolaPublicaSubtitle = 'I per això la fem caminar';
+  static const escolaPublicaIdioma =
+      'Llegir no entén de barreres lingüístiques. Cada lector pot triar la llengua que vulga.';
   static const escolaPublicaParagraphs = [
-    'Hem preparat una primera versió online de l’app perquè els centres la puguen provar. El primer pas és entrar i donar d’alta el centre amb el correu edu.gva.es.',
-    'També hem triat este coloret perquè, amb el problema que tenim a la xarxa pública, calia deixar clar d’on venim i per qui treballem.',
-    'Esta app l’he feta de manera desinteressada durant juliol, amb la idea de demostrar que l’escola pública està viva, activa i treballant pel seu alumnat, encara que siga en ple estiu i amb la calor fent-nos la cobra.',
-    'Ara cal que els centres entren i es registren. Cada centre haurà de tindre una persona responsable TIC de l’app, que controlarà quin professorat demana accés. Després, cada docent gestionarà el seu propi alumnat i li donarà la seua credencial d’accés.',
-    'L’app s’ha dissenyat seguint el procediment necessari per a complir la normativa de protecció de dades i fer possible que l’alumnat treballe amb ella amb seguretat. Les ressenyes estaran sempre controlades pel professorat, que decidirà si es publiquen o no, i sempre seran anònimes.',
+    'Hem preparat una primera versió en línia de l’app perquè els centres la puguen provar. El primer pas és entrar-hi i donar d’alta el centre amb el correu corporatiu @edu.gva.es.',
+    'També hem triat este verd perquè, amb la situació que tenim a la xarxa pública, calia deixar clar d’on venim i per qui treballem.',
+    'L’autor d’aquesta app l’ha preparada de manera desinteressada durant juliol, amb la idea de demostrar que l’escola pública està viva, activa i treballant pel seu alumnat, encara que siga en ple estiu i amb la calor apretant de valent.',
+    'Ara cal que els centres entren i es registren. Cada centre haurà de tindre una persona responsable TIC de l’app, que validarà les sol·licituds d’accés del professorat. Després, cada docent gestionarà el seu propi alumnat i li donarà la seua credencial d’accés.',
+    'L’app s’ha dissenyat seguint el procediment necessari per a complir la normativa de protecció de dades i perquè l’alumnat puga treballar amb seguretat. Les ressenyes estaran sempre controlades pel professorat, que decidirà si es publiquen o no, i sempre seran anònimes.',
     'L’alumnat podrà acumular punts lectors al seu passaport i completar reptes. De moment s’han pensat idees com bingos lectors, gimcanes i altres activitats, però qualsevol aportació serà benvinguda.',
-    'No hi ha anuncis. La idea és portar-la més endavant a Android i iPhone, però ara mateix estarà disponible només online.',
+    'No hi ha anuncis. La idea és portar-la més endavant a Android i iPhone, però ara mateix estarà disponible en versió web.',
   ];
-  static const escolaPublicaFinal = 'Junts fem escola pública.';
+  static const escolaPublicaFinal =
+      'Junts fem escola pública de qualitat i en Valencià.';
 
-  static const peuSelector = 'Junts fem créixer lectors!';
+  static const peuSelector = 'Una escola que llig és una escola que creix!';
 
   // Passaport lector
   static const entrarPassaportTitle = 'Entrar al passaport lector';
-  static const entrarCodiLecturaTitle = 'Introdueix el teu usuari i codi';
+  static const entrarCodiLecturaTitle = 'Introdueix el teu nom i codi';
   static const entrarCodiLecturaSubtitle =
-      'El teu tutor/a, professor/a o mestre/a et donarà les dades especials per iniciar el teu passaport lector.';
-  static const usuariAlumneLabel = 'Usuari o identificador';
-  static const usuariAlumneHint = 'El que t’ha donat el professorat';
-  static const codiLecturaLabel = 'Codi de lectura';
+      "El teu tutor/a, professor/a o mestre/a et donarà les dades especials per iniciar el teu passaport lector.";
+  static const usuariAlumneLabel = 'El teu nom';
+  static const usuariAlumneHint = "Usuari/Àlies que t'ha donat el docent";
+  static const codiLecturaLabel = 'Codi per entrar';
   static const codiLecturaHint = 'Exemple: ORONETA-02-RQ';
   static const codiLecturaNoTrobat =
       'No trobe este codi de lectura. Revisa’l i torna-ho a provar.';
@@ -57,15 +60,17 @@ class AppTexts {
       'Si tens un codi d’importació anterior, podràs recuperar el teu passaport més tard des del menú del passaport lector.';
   static const privacyPrimeraVinculacioInfo =
       'Per a vincular el teu codi amb el centre, cal que acceptes la informació de privacitat i ús educatiu.';
+  static const privacyMenorsInfo =
+      'Si ets menor de 14 anys, el teu pare/mare o tutor/a legal hauria de revisar i acceptar esta informació per tu.';
   static const passaportTitle = 'El meu passaport lector';
   static const alumneZonaTitle = 'Zona d\'alumnat';
   static const alumneZonaSubtitle =
-      'Per accedir al passaport lector necessites l’usuari o identificador i el codi especial que t’ha donat el teu tutor/a, professor/a o mestre/a.';
+      'Per accedir al passaport lector necessites el teu nom i el codi especial que t’ha donat el teu tutor/a, professor/a o mestre/a.';
   static const alumneAccesTancatTitle = 'Encara no tens l’accés activat';
   static const alumneAccesTancatText =
       'La zona d’alumnat no mostra llibres, rànquings ni passaport fins que entres amb les dades que t’ha facilitat el centre.';
   static const alumneDemanarCodiDocent =
-      'Si encara no tens usuari i codi, demana’ls al teu tutor/a, professor/a o mestre/a.';
+      'Si encara no tens nom i codi, demana’ls al teu tutor/a, professor/a o mestre/a.';
   static const passaportSenseLlibres = 'Encara no tens cap llibre registrat.';
   static const passaportBusqueda = 'Buscar llibres';
   static const passaportHints = 'Títol, autor, estat, ressenya...';
@@ -91,7 +96,7 @@ class AppTexts {
   static const registrarLectura = 'Registrar lectura';
   static const recuperarLectures = 'Recuperar lectures anteriors';
   static const importarPassaport = 'Importar passaport lector';
-  static const entrarAmbUsuariICodi = 'Entrar amb usuari i codi';
+  static const entrarAmbUsuariICodi = 'Entrar amb nom i codi';
   static const importarPassaportAnterior =
       'Importar passaport d’un curs anterior';
   static const importarPassaportAnteriorInfo =
@@ -110,6 +115,7 @@ class AppTexts {
   static const lecturesSyncError =
       'No s’ha pogut sincronitzar ara. Ho guardem en local.';
   static const laMeuaPosicio = 'La meua posició';
+  static const veureReptes = 'Vore reptes';
   static const entrarAmbCodiClasse = 'Entrar amb codi de classe';
   static const connectarAmbCodiCentre = 'Connectar amb codi del centre';
   static const canviarClasseConnectarAltreCodi =
@@ -170,7 +176,7 @@ class AppTexts {
   // Professor
   static const espaiDocentTitle = 'Espai docent';
   static const espaiDocentSubtitle =
-      'Revisa lectures, acompanya el progrés lector i crea reptes per a la classe.';
+      'Gestiona les teues classes, revisa el catàleg i consulta els avisos.';
 
   // Autenticació docent
   static const docentLoginTitle = 'Entrar com a docent';
@@ -242,8 +248,11 @@ class AppTexts {
   static const reenviarCredencials = 'Reenviar credencials';
   static const reenviarCredencialsSub =
       'Torna a enviar al teu correu el PDF amb els codis del grup';
+  static const reenviarCredencialsEnviant = 'Enviant...';
+  static const reenviarCredencialsEnviantSub =
+      'Esperant confirmació del servidor';
   static const credencialsReenviades =
-      'Hem reenviat les credencials del grup al teu correu.';
+      'Hem reenviat les credencials del grup al teu correu. Paciència, pot tardar uns minuts a arribar.';
   static const credencialsClasseLocal =
       'Esta classe encara no està vinculada al servidor. Actualitza les classes o crea el grup en Odoo abans de reenviar el PDF.';
 
@@ -263,6 +272,9 @@ class AppTexts {
       'Primer cal crear una classe lectora.';
   static const triaClasse = 'Tria una classe';
 
+  static const topLectures = 'Top lectures';
+  static const topLecturesSub = 'Llibres més llegits i més valorats';
+
   // Professor classes
   static const classesTitle = 'Classes lectores';
   static const classesSubtitle =
@@ -279,6 +291,11 @@ class AppTexts {
   static const nombreAlumnesHint = 'Exemple: 26';
   static const classeCreada = 'Classe creada amb';
   static const codisIndividuals = 'codis individuals.';
+  static const classeCreadaMissatge =
+      'En uns minuts rebràs un correu amb les etiquetes dels codis individuals '
+      'per a retallar i repartir a l\'alumnat. Demana\'ls que els guarden '
+      'a l\'agenda per a poder entrar a l\'app.';
+  static const classeCreadaEntes = 'Entès';
   static const eliminarClasse = 'Eliminar classe';
   static const eliminarClasseConfirm = 'Vols eliminar';
   static const eliminarClasseText =
@@ -566,6 +583,11 @@ class AppTexts {
   static const catalegEtiquetesHint = 'Exemple: còmic, misteri, valencià';
   static const catalegSinopsiLabel = 'Sinopsi';
   static const catalegPortadaLabel = 'Caràtula';
+  static const catalegAfegirPortada = 'Afegir caràtula';
+  static const catalegCanviarPortada = 'Canviar caràtula';
+  static const catalegLlevarPortada = 'Llevar caràtula';
+  static const catalegPortadaMassaGran =
+      'La caràtula és massa gran. Usa una imatge de menys de 700 KB.';
   static const catalegPortadaPendentServidor =
       'Les caràtules es pujaran quan el servidor estiga activat.';
   static const catalegActiu = 'Actiu';
@@ -616,6 +638,10 @@ class AppTexts {
   static const reptesTitle = 'Reptes lectors';
   static const reptesSubtitle =
       'Crea objectius de lectura motivadors per a la classe.';
+  static const alumneReptesSubtitle =
+      'Consulta els reptes actius de la teua classe i el teu progrés.';
+  static const alumneReptesBuits =
+      'Encara no hi ha reptes actius per a la teua classe.';
   static const reptesBuits =
       'Encara no tens cap repte creat.\nCrea un repte per a motivar la classe!';
   static const crearRepte = 'Crear repte';

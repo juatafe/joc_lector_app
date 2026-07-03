@@ -5,7 +5,7 @@ import '../models/llibre.dart';
 import '../services/llibres_storage_service.dart';
 import '../services/passaport_personal_storage_service.dart';
 import 'afegir_llibre_page.dart';
-import 'alumne_import_passaport_page.dart';
+import 'alumne_reptes_page.dart';
 import 'cataleg_llibres_page.dart';
 import 'detall_llibre_page.dart';
 import 'ranking_alumne_page.dart';
@@ -309,14 +309,15 @@ class _PassaportPageState extends State<PassaportPage> {
     ).push(MaterialPageRoute(builder: (_) => const RankingAlumnePage()));
   }
 
-  Future<void> _obrirImportacioPassaportAnterior() async {
-    final importat = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const AlumneImportPassaportPage()),
+  void _obrirReptes() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AlumneReptesPage(
+          codiClasse: widget.codiClasse,
+          llibres: List<Llibre>.from(_llibres),
+        ),
+      ),
     );
-
-    if (importat == true) {
-      await _carregarLlibres();
-    }
   }
 
   bool _coincideixAmbCerca(Llibre llibre, String query) {
@@ -551,6 +552,106 @@ class _PassaportPageState extends State<PassaportPage> {
     return null;
   }
 
+  Widget _buildLlibreCard(int originalIndex) {
+    final llibre = _llibres[originalIndex];
+    final colorEstat = _colorEstat(llibre);
+
+    return Card(
+      color: _colorFons(llibre),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: colorEstat.withValues(alpha: 0.25)),
+      ),
+      child: ListTile(
+        leading: Icon(_iconaValidacio(llibre.validacio), color: colorEstat),
+        title: Text(
+          llibre.titol,
+          style: TextStyle(
+            fontWeight:
+                llibre.validacio == LlibreValidacio.pendent ||
+                    llibre.validacio == LlibreValidacio.calAmpliar ||
+                    llibre.validacio == LlibreValidacio.noValidat
+                ? FontWeight.bold
+                : FontWeight.normal,
+          ),
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${llibre.autor} · ${llibre.pagines} pàgines'),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  _xip(
+                    text: 'Lectura: ${LlibreEstat.label(llibre.estat)}',
+                    icon: Icons.flag_rounded,
+                    color: Colors.blueGrey.shade700,
+                  ),
+                  _xip(
+                    text:
+                        'Validació: ${LlibreValidacio.label(llibre.validacio)}',
+                    icon: _iconaValidacio(llibre.validacio),
+                    color: colorEstat,
+                  ),
+                  _xip(
+                    text: 'Sync: ${_textSync(llibre.syncStatus)}',
+                    icon: _iconaSync(llibre.syncStatus),
+                    color: _colorSync(llibre.syncStatus),
+                  ),
+                  if (llibre.valoracio > 0)
+                    _xip(
+                      text: '★ ${llibre.valoracio}',
+                      icon: Icons.star_rounded,
+                      color: const Color(0xFF3F7D58),
+                    ),
+                  if (llibre.arxivat)
+                    _xip(
+                      text: AppTexts.passaportArxivat,
+                      icon: Icons.archive_rounded,
+                      color: Colors.grey.shade700,
+                    ),
+                ],
+              ),
+              if (_explicacioEstats(llibre) != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _explicacioEstats(llibre)!,
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        isThreeLine: true,
+        trailing: PopupMenuButton<String>(
+          onSelected: (value) {
+            if (value == 'editar') _obrirDetallLlibre(originalIndex);
+            if (value == 'arxivar') _canviarArxiu(originalIndex, true);
+            if (value == 'desarxivar') _canviarArxiu(originalIndex, false);
+          },
+          itemBuilder: (context) {
+            return [
+              const PopupMenuItem(value: 'editar', child: Text('Obrir')),
+              if (!llibre.arxivat)
+                const PopupMenuItem(value: 'arxivar', child: Text('Arxivar')),
+              if (llibre.arxivat)
+                const PopupMenuItem(
+                  value: 'desarxivar',
+                  child: Text('Traure de l’arxiu'),
+                ),
+            ];
+          },
+        ),
+        onTap: () => _obrirDetallLlibre(originalIndex),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final llibresLlegits = _llibres
@@ -596,296 +697,145 @@ class _PassaportPageState extends State<PassaportPage> {
           padding: const EdgeInsets.all(24),
           child: _carregant
               ? const Center(child: CircularProgressIndicator())
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Icon(
-                      Icons.auto_stories_rounded,
-                      size: 76,
-                      color: Color(0xFF3F7D58),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      AppTexts.passaportTitle,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      widget.codiClasse,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium
-                          ?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF3F7D58),
-                          ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.menu_book_rounded),
-                        title: Text(
-                          '${AppTexts.passaportLlibres} ${_llibres.length}',
-                        ),
-                        subtitle: Text(
-                          _llibres.isEmpty
-                              ? 'Encara no tens cap llibre registrat.'
-                              : '${AppTexts.passaportLlegits} $llibresLlegits · ${AppTexts.passaportPendents} $llibresPendents · ${AppTexts.passaportValidats} $llibresValidats\n'
-                                    '${AppTexts.passaportCalAmpliar} $llibresCalAmpliar · ${AppTexts.passaportNoValidats} $llibresNoValidats · ${AppTexts.passaportArxivats} $llibresArxivats\n'
-                                    '${AppTexts.passaportPagines} $totalPagines',
-                        ),
-                        isThreeLine: _llibres.isNotEmpty,
+              : SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Icon(
+                        Icons.auto_stories_rounded,
+                        size: 76,
+                        color: Color(0xFF3F7D58),
                       ),
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    TextField(
-                      decoration: const InputDecoration(
-                        labelText: AppTexts.passaportBusqueda,
-                        hintText: AppTexts.passaportHints,
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.search_rounded),
+                      const SizedBox(height: 16),
+                      Text(
+                        AppTexts.passaportTitle,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
-                      onChanged: (value) {
-                        setState(() {
-                          _cerca = value;
-                        });
-                      },
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text(AppTexts.passaportMostrarArxivats),
-                      subtitle: Text(
-                        _mostrarArxivats
-                            ? 'També estàs veient els llibres arxivats.'
-                            : 'Els arxivats estan amagats, com els correus que ja no vols vore.',
-                      ),
-                      value: _mostrarArxivats,
-                      onChanged: (value) {
-                        setState(() {
-                          _mostrarArxivats = value;
-                        });
-                      },
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    Expanded(
-                      child: indexosVisibles.isEmpty
-                          ? const Center(
-                              child: Text(
-                                AppTexts.passaportSenseResultats,
-                                textAlign: TextAlign.center,
-                              ),
-                            )
-                          : ListView.builder(
-                              itemCount: indexosVisibles.length,
-                              itemBuilder: (context, visibleIndex) {
-                                final originalIndex =
-                                    indexosVisibles[visibleIndex];
-                                final llibre = _llibres[originalIndex];
-
-                                final colorEstat = _colorEstat(llibre);
-
-                                return Card(
-                                  color: _colorFons(llibre),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                    side: BorderSide(
-                                      color: colorEstat.withValues(alpha: 0.25),
-                                    ),
-                                  ),
-                                  child: ListTile(
-                                    leading: Icon(
-                                      _iconaValidacio(llibre.validacio),
-                                      color: colorEstat,
-                                    ),
-                                    title: Text(
-                                      llibre.titol,
-                                      style: TextStyle(
-                                        fontWeight:
-                                            llibre.validacio ==
-                                                    LlibreValidacio.pendent ||
-                                                llibre.validacio ==
-                                                    LlibreValidacio
-                                                        .calAmpliar ||
-                                                llibre.validacio ==
-                                                    LlibreValidacio.noValidat
-                                            ? FontWeight.bold
-                                            : FontWeight.normal,
-                                      ),
-                                    ),
-                                    subtitle: Padding(
-                                      padding: const EdgeInsets.only(top: 4),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            '${llibre.autor} · ${llibre.pagines} pàgines',
-                                          ),
-                                          const SizedBox(height: 6),
-                                          Wrap(
-                                            spacing: 6,
-                                            runSpacing: 4,
-                                            children: [
-                                              _xip(
-                                                text:
-                                                    'Lectura: ${LlibreEstat.label(llibre.estat)}',
-                                                icon: Icons.flag_rounded,
-                                                color: Colors.blueGrey.shade700,
-                                              ),
-                                              _xip(
-                                                text:
-                                                    'Validació: ${LlibreValidacio.label(llibre.validacio)}',
-                                                icon: _iconaValidacio(
-                                                  llibre.validacio,
-                                                ),
-                                                color: colorEstat,
-                                              ),
-                                              _xip(
-                                                text:
-                                                    'Sync: ${_textSync(llibre.syncStatus)}',
-                                                icon: _iconaSync(
-                                                  llibre.syncStatus,
-                                                ),
-                                                color: _colorSync(
-                                                  llibre.syncStatus,
-                                                ),
-                                              ),
-                                              if (llibre.valoracio > 0)
-                                                _xip(
-                                                  text: '★ ${llibre.valoracio}',
-                                                  icon: Icons.star_rounded,
-                                                  color: const Color(
-                                                    0xFF3F7D58,
-                                                  ),
-                                                ),
-                                              if (llibre.arxivat)
-                                                _xip(
-                                                  text:
-                                                      AppTexts.passaportArxivat,
-                                                  icon: Icons.archive_rounded,
-                                                  color: Colors.grey.shade700,
-                                                ),
-                                            ],
-                                          ),
-                                          if (_explicacioEstats(llibre) != null)
-                                            Padding(
-                                              padding: const EdgeInsets.only(
-                                                top: 6,
-                                              ),
-                                              child: Text(
-                                                _explicacioEstats(llibre)!,
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  color: Colors.grey.shade700,
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                    isThreeLine: true,
-                                    trailing: PopupMenuButton<String>(
-                                      onSelected: (value) {
-                                        if (value == 'editar') {
-                                          _obrirDetallLlibre(originalIndex);
-                                        }
-
-                                        if (value == 'arxivar') {
-                                          _canviarArxiu(originalIndex, true);
-                                        }
-
-                                        if (value == 'desarxivar') {
-                                          _canviarArxiu(originalIndex, false);
-                                        }
-                                      },
-                                      itemBuilder: (context) {
-                                        return [
-                                          const PopupMenuItem(
-                                            value: 'editar',
-                                            child: Text('Obrir'),
-                                          ),
-                                          if (!llibre.arxivat)
-                                            const PopupMenuItem(
-                                              value: 'arxivar',
-                                              child: Text('Arxivar'),
-                                            ),
-                                          if (llibre.arxivat)
-                                            const PopupMenuItem(
-                                              value: 'desarxivar',
-                                              child: Text('Traure de l’arxiu'),
-                                            ),
-                                        ];
-                                      },
-                                    ),
-                                    onTap: () =>
-                                        _obrirDetallLlibre(originalIndex),
-                                  ),
-                                );
-                              },
+                      const SizedBox(height: 4),
+                      Text(
+                        widget.codiClasse,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.headlineMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFF3F7D58),
                             ),
-                    ),
+                      ),
+                      const SizedBox(height: 16),
 
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const CatalegLlibresPage(),
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.menu_book_rounded),
+                          title: Text(
+                            '${AppTexts.passaportLlibres} ${_llibres.length}',
                           ),
-                        );
-                      },
-                      icon: const Icon(Icons.library_books_rounded),
-                      label: const Text(AppTexts.alumneCatalegGlobal),
-                    ),
+                          subtitle: Text(
+                            _llibres.isEmpty
+                                ? 'Encara no tens cap llibre registrat.'
+                                : '${AppTexts.passaportLlegits} $llibresLlegits · ${AppTexts.passaportPendents} $llibresPendents · ${AppTexts.passaportValidats} $llibresValidats\n'
+                                      '${AppTexts.passaportCalAmpliar} $llibresCalAmpliar · ${AppTexts.passaportNoValidats} $llibresNoValidats · ${AppTexts.passaportArxivats} $llibresArxivats\n'
+                                      '${AppTexts.passaportPagines} $totalPagines',
+                          ),
+                          isThreeLine: _llibres.isNotEmpty,
+                        ),
+                      ),
 
-                    const SizedBox(height: 12),
+                      const SizedBox(height: 12),
 
-                    OutlinedButton.icon(
-                      onPressed: _importarPassaportPersonal,
-                      icon: const Icon(Icons.move_to_inbox_rounded),
-                      label: const Text(AppTexts.recuperarLectures),
-                    ),
+                      TextField(
+                        decoration: const InputDecoration(
+                          labelText: AppTexts.passaportBusqueda,
+                          hintText: AppTexts.passaportHints,
+                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(Icons.search_rounded),
+                        ),
+                        onChanged: (value) {
+                          setState(() {
+                            _cerca = value;
+                          });
+                        },
+                      ),
 
-                    const SizedBox(height: 12),
+                      const SizedBox(height: 8),
 
-                    OutlinedButton.icon(
-                      onPressed: _obrirImportacioPassaportAnterior,
-                      icon: const Icon(Icons.key_rounded),
-                      label: const Text(AppTexts.importarPassaportAnterior),
-                    ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(AppTexts.passaportMostrarArxivats),
+                        subtitle: Text(
+                          _mostrarArxivats
+                              ? 'També estàs veient els llibres arxivats.'
+                              : 'Els arxivats estan amagats, com els correus que ja no vols vore.',
+                        ),
+                        value: _mostrarArxivats,
+                        onChanged: (value) {
+                          setState(() {
+                            _mostrarArxivats = value;
+                          });
+                        },
+                      ),
 
-                    const SizedBox(height: 12),
+                      const SizedBox(height: 8),
 
-                    OutlinedButton.icon(
-                      onPressed: _sincronitzarLectures,
-                      icon: const Icon(Icons.sync_rounded),
-                      label: const Text(AppTexts.sincronitzarLectures),
-                    ),
+                      if (indexosVisibles.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 32),
+                          child: Center(
+                            child: Text(
+                              AppTexts.passaportSenseResultats,
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        )
+                      else
+                        for (final vi in indexosVisibles) _buildLlibreCard(vi),
 
-                    const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const CatalegLlibresPage(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.library_books_rounded),
+                        label: const Text(AppTexts.alumneCatalegGlobal),
+                      ),
 
-                    OutlinedButton.icon(
-                      onPressed: _obrirRanking,
-                      icon: const Icon(Icons.emoji_events_rounded),
-                      label: const Text(AppTexts.laMeuaPosicio),
-                    ),
+                      const SizedBox(height: 12),
 
-                    const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _sincronitzarLectures,
+                        icon: const Icon(Icons.sync_rounded),
+                        label: const Text(AppTexts.sincronitzarLectures),
+                      ),
 
-                    FilledButton.icon(
-                      onPressed: _afegirLlibre,
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text(AppTexts.registrarLectura),
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+
+                      OutlinedButton.icon(
+                        onPressed: _obrirReptes,
+                        icon: const Icon(Icons.emoji_events_rounded),
+                        label: const Text(AppTexts.veureReptes),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      OutlinedButton.icon(
+                        onPressed: _obrirRanking,
+                        icon: const Icon(Icons.leaderboard_rounded),
+                        label: const Text(AppTexts.laMeuaPosicio),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      FilledButton.icon(
+                        onPressed: _afegirLlibre,
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text(AppTexts.registrarLectura),
+                      ),
+                    ],
+                  ),
                 ),
         ),
       ),

@@ -24,14 +24,21 @@ class OdooApiService {
   Future<AccesAlumneOdoo> entrarClasse({
     required String codiClasse,
     required String appUid,
+    String codiAlumne = '',
     String nomVisible = '',
     bool? privacyAccepted,
     String? privacyVersion,
   }) async {
+    final codiClasseNet = codiClasse.trim().toUpperCase();
+    final codiAlumneNet = codiAlumne.trim().toUpperCase();
+
     final data = await _post(
       '/joc_lector/api/alumne/entrar_classe',
       body: {
-        'codi_classe': codiClasse.trim().toUpperCase(),
+        'codi_classe': codiClasseNet,
+        if (codiAlumneNet.isNotEmpty) 'codi_alumne': codiAlumneNet,
+        if (codiAlumneNet.isNotEmpty) 'student_code': codiAlumneNet,
+        if (codiAlumneNet.isNotEmpty) 'codi': codiAlumneNet,
         'app_uid': appUid,
         if (nomVisible.trim().isNotEmpty) 'nom_visible': nomVisible.trim(),
         if (privacyAccepted != null) 'privacyAccepted': privacyAccepted,

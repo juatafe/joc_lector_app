@@ -6,7 +6,16 @@ import 'entrar_codi_page.dart';
 import 'passaport_page.dart';
 
 class AlumnePassaportEntryPage extends StatefulWidget {
-  const AlumnePassaportEntryPage({super.key});
+  const AlumnePassaportEntryPage({
+    super.key,
+    this.codiClasseInicial = '',
+    this.codiAlumneInicial = '',
+    this.nomVisibleInicial = '',
+  });
+
+  final String codiClasseInicial;
+  final String codiAlumneInicial;
+  final String nomVisibleInicial;
 
   @override
   State<AlumnePassaportEntryPage> createState() =>
@@ -17,6 +26,16 @@ class _AlumnePassaportEntryPageState extends State<AlumnePassaportEntryPage> {
   late final Future<Widget> _destinacio = _carregarDestinacio();
 
   Future<Widget> _carregarDestinacio() async {
+    if (widget.codiClasseInicial.trim().isNotEmpty ||
+        widget.codiAlumneInicial.trim().isNotEmpty) {
+      return EntrarCodiPage(
+        codiClasseInicial: widget.codiClasseInicial,
+        codiAlumneInicial: widget.codiAlumneInicial,
+        nomVisibleInicial: widget.nomVisibleInicial,
+        entradaAutomatica: widget.codiAlumneInicial.trim().isNotEmpty,
+      );
+    }
+
     final state = await OdooBackendConfigService.carregar();
     final contextLocal = await AlumneContextService.carregarContext();
 

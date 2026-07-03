@@ -21,7 +21,8 @@ class OdooSyncService {
   }
 
   Future<AccesAlumneOdoo?> buscarAlumnePerCodi(
-    String codiClasse, {
+    String codi, {
+    String codiClasse = '',
     String nomVisible = '',
     bool? privacyAccepted,
     String? privacyVersion,
@@ -30,15 +31,17 @@ class OdooSyncService {
       return null;
     }
 
-    final codiNet = codiClasse.trim().toUpperCase();
+    final codiNet = codi.trim().toUpperCase();
+    final codiClasseNet = codiClasse.trim().toUpperCase();
 
-    if (codiNet.isEmpty) {
+    if (codiNet.isEmpty && codiClasseNet.isEmpty) {
       return null;
     }
 
     final appUid = await OdooBackendConfigService.carregarAppUid();
     final acces = await api.entrarClasse(
-      codiClasse: codiNet,
+      codiClasse: codiClasseNet.isNotEmpty ? codiClasseNet : codiNet,
+      codiAlumne: codiClasseNet.isNotEmpty ? codiNet : '',
       appUid: appUid,
       nomVisible: nomVisible,
       privacyAccepted: privacyAccepted,

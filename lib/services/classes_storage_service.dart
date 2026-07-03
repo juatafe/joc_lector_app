@@ -7,37 +7,6 @@ import 'odoo_sync_service.dart';
 
 class ClassesStorageService {
   static const _key = 'joc_lector_classes_professor';
-  static const _keyEliminades = 'joc_lector_classes_eliminades';
-
-  static Future<List<String>> carregarClassesEliminades() async {
-    final prefs = await SharedPreferences.getInstance();
-    final rawData = prefs.getString(_keyEliminades);
-
-    if (rawData == null) {
-      return [];
-    }
-
-    try {
-      final decoded = jsonDecode(rawData);
-      if (decoded is List) {
-        return decoded.whereType<String>().toList();
-      }
-    } catch (_) {}
-
-    return [];
-  }
-
-  static Future<void> marcarClasseEliminada(String codi) async {
-    final eliminades = await carregarClassesEliminades();
-    final codiNet = codi.trim().toUpperCase();
-
-    if (!eliminades.contains(codiNet)) {
-      eliminades.add(codiNet);
-    }
-
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyEliminades, jsonEncode(eliminades));
-  }
 
   static Future<List<ClasseLectora>> carregarClasses() async {
     final prefs = await SharedPreferences.getInstance();

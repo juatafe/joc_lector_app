@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../i18n/app_texts.dart';
 import '../models/llibre_cataleg.dart';
@@ -17,6 +21,8 @@ class EditarLlibreCatalegPage extends StatefulWidget {
 }
 
 class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
+  static const _maxPortadaBytes = 700 * 1024;
+
   final _formKey = GlobalKey<FormState>();
 
   late final TextEditingController _titolController;
@@ -29,12 +35,8 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
   late final TextEditingController _paginesController;
   late final TextEditingController _etiquetesController;
   late final TextEditingController _sinopsiController;
-  late final TextEditingController _portadaUrlController;
-  late final TextEditingController _portadaLocalPathController;
-  late final TextEditingController _portadaBase64Controller;
+  String _portadaBase64 = '';
 
-  late bool _pendentRevisio;
-  late bool _actiu;
   bool _guardant = false;
 
   @override
@@ -58,18 +60,7 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
       text: (llibre?.etiquetes ?? const []).join(', '),
     );
     _sinopsiController = TextEditingController(text: llibre?.sinopsi ?? '');
-    _portadaUrlController = TextEditingController(
-      text: llibre?.portadaUrl ?? '',
-    );
-    _portadaLocalPathController = TextEditingController(
-      text: llibre?.portadaLocalPath ?? '',
-    );
-    _portadaBase64Controller = TextEditingController(
-      text: llibre?.portadaBase64 ?? '',
-    );
-
-    _pendentRevisio = llibre?.pendentRevisio ?? true;
-    _actiu = llibre?.actiu ?? true;
+    _portadaBase64 = llibre?.portadaBase64 ?? '';
   }
 
   @override
@@ -84,9 +75,6 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
     _paginesController.dispose();
     _etiquetesController.dispose();
     _sinopsiController.dispose();
-    _portadaUrlController.dispose();
-    _portadaLocalPathController.dispose();
-    _portadaBase64Controller.dispose();
     super.dispose();
   }
 
@@ -119,11 +107,11 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
           .where((item) => item.isNotEmpty)
           .toList(),
       sinopsi: _sinopsiController.text.trim(),
-      portadaUrl: _portadaUrlController.text.trim(),
-      portadaLocalPath: _portadaLocalPathController.text.trim(),
-      portadaBase64: _portadaBase64Controller.text.trim(),
-      pendentRevisio: _pendentRevisio,
-      actiu: _actiu,
+      portadaUrl: llibreAnterior?.portadaUrl ?? '',
+      portadaLocalPath: '',
+      portadaBase64: _portadaBase64,
+      pendentRevisio: llibreAnterior?.pendentRevisio ?? false,
+      actiu: llibreAnterior?.actiu ?? true,
       totalRessenyes: llibreAnterior?.totalRessenyes ?? 0,
       sumaValoracions: llibreAnterior?.sumaValoracions ?? 0,
       seguimentActiu: llibreAnterior?.seguimentActiu ?? false,
@@ -153,10 +141,137 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
     Navigator.of(context).pop(true);
   }
 
-  void _avisPortada() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text(AppTexts.catalegPortadaPendentServidor)),
+  Future<void> _seleccionarPortada() async {
+    final imatge = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 900,
+      imageQuality: 82,
     );
+
+    if (imatge == null) {
+      return;
+    }
+
+    final bytes = await imatge.readAsBytes();
+
+    if (bytes.length > _maxPortadaBytes) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(AppTexts.catalegPortadaMassaGran)),
+      );
+      return;
+    }
+
+    setState(() {
+      _portadaBase64 = base64Encode(bytes);
+    });
+  }
+
+  void _llevarPortada() {
+    setState(() {
+      _portadaBase64 = '';
+    });
+  }
+
+  String? _validarParaules(
+    String? value,
+    int maxParaules,
+    String camp, {
+    bool obligatori = true,
+  }) {
+    final text = value?.trim() ?? '';
+
+    if (text.isEmpty) {
+      return obligatori ? 'Escriu $camp.' : null;
+    }
+
+    final paraules = _comptarParaules(text);
+
+    if (paraules > maxParaules) {
+      return '$camp pot tindre com a màxim $maxParaules paraules.';
+    }
+
+    return null;
+  }
+
+  String? _validarIsbn(String? value) {
+    final text = value?.trim() ?? '';
+
+    if (text.isEmpty) {
+      return null;
+    }
+
+    final net = text.replaceAll(RegExp(r'[\s-]'), '');
+
+    if (!RegExp(r'^[0-9Xx]{10,13}$').hasMatch(net)) {
+      return 'Escriu un ISBN vàlid de 10 o 13 caràcters.';
+    }
+
+    return null;
+  }
+
+  String? _validarAny(String? value) {
+    final text = value?.trim() ?? '';
+
+    if (text.isEmpty) {
+      return null;
+    }
+
+    final any = int.tryParse(text);
+    final anyMaxim = DateTime.now().year + 1;
+
+    if (any == null || any < 1400 || any > anyMaxim) {
+      return 'Escriu un any entre 1400 i $anyMaxim.';
+    }
+
+    return null;
+  }
+
+  String? _validarPagines(String? value) {
+    final text = value?.trim() ?? '';
+
+    if (text.isEmpty) {
+      return 'Escriu el nombre de pàgines.';
+    }
+
+    final pagines = int.tryParse(text);
+
+    if (pagines == null || pagines <= 0 || pagines > 3000) {
+      return 'Escriu un nombre de pàgines entre 1 i 3000.';
+    }
+
+    return null;
+  }
+
+  String? _validarEtiquetes(String? value) {
+    final text = value?.trim() ?? '';
+
+    if (text.isEmpty) {
+      return null;
+    }
+
+    final etiquetes = text
+        .split(',')
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty)
+        .toList();
+
+    if (etiquetes.length > 8) {
+      return 'Usa com a màxim 8 etiquetes.';
+    }
+
+    for (final etiqueta in etiquetes) {
+      if (_comptarParaules(etiqueta) > 3) {
+        return 'Cada etiqueta pot tindre com a màxim 3 paraules.';
+      }
+    }
+
+    return null;
+  }
+
+  int _comptarParaules(String text) {
+    return RegExp(r'\S+').allMatches(text.trim()).length;
   }
 
   @override
@@ -184,6 +299,7 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _titolController,
+                maxLength: 80,
                 decoration: const InputDecoration(
                   labelText: AppTexts.titolLabel,
                   border: OutlineInputBorder(),
@@ -193,20 +309,28 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
                     return 'Escriu el títol del llibre.';
                   }
 
-                  return null;
+                  return _validarParaules(value, 12, AppTexts.titolLabel);
                 },
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _subtitolController,
+                maxLength: 100,
                 decoration: const InputDecoration(
                   labelText: AppTexts.catalegSubtitolLabel,
                   border: OutlineInputBorder(),
+                ),
+                validator: (value) => _validarParaules(
+                  value,
+                  16,
+                  AppTexts.catalegSubtitolLabel,
+                  obligatori: false,
                 ),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _autorController,
+                maxLength: 70,
                 decoration: const InputDecoration(
                   labelText: AppTexts.autorLabel,
                   border: OutlineInputBorder(),
@@ -216,39 +340,58 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
                     return 'Escriu l’autor o autora.';
                   }
 
-                  return null;
+                  return _validarParaules(value, 10, AppTexts.autorLabel);
                 },
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _editorialController,
+                maxLength: 60,
                 decoration: const InputDecoration(
                   labelText: AppTexts.catalegEditorialLabel,
                   border: OutlineInputBorder(),
+                ),
+                validator: (value) => _validarParaules(
+                  value,
+                  8,
+                  AppTexts.catalegEditorialLabel,
+                  obligatori: false,
                 ),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _isbnController,
+                maxLength: 17,
                 decoration: const InputDecoration(
                   labelText: AppTexts.catalegIsbnLabel,
                   border: OutlineInputBorder(),
                 ),
+                validator: _validarIsbn,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _anyPublicacioController,
+                maxLength: 4,
+                keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
                   labelText: AppTexts.catalegAnyPublicacioLabel,
                   border: OutlineInputBorder(),
                 ),
+                validator: _validarAny,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _idiomaController,
+                maxLength: 30,
                 decoration: const InputDecoration(
                   labelText: AppTexts.catalegIdiomaLabel,
                   border: OutlineInputBorder(),
+                ),
+                validator: (value) => _validarParaules(
+                  value,
+                  4,
+                  AppTexts.catalegIdiomaLabel,
+                  obligatori: false,
                 ),
               ),
               const SizedBox(height: 12),
@@ -259,80 +402,41 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
                   labelText: AppTexts.paginesLabel,
                   border: OutlineInputBorder(),
                 ),
+                validator: _validarPagines,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _etiquetesController,
+                maxLength: 120,
                 decoration: const InputDecoration(
                   labelText: AppTexts.catalegEtiquetesLabel,
                   hintText: AppTexts.catalegEtiquetesHint,
                   border: OutlineInputBorder(),
                 ),
+                validator: _validarEtiquetes,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _sinopsiController,
+                maxLength: 600,
                 minLines: 2,
                 maxLines: 4,
                 decoration: const InputDecoration(
                   labelText: AppTexts.catalegSinopsiLabel,
                   border: OutlineInputBorder(),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _portadaUrlController,
-                decoration: const InputDecoration(
-                  labelText: 'URL ${AppTexts.catalegPortadaLabel}',
-                  border: OutlineInputBorder(),
+                validator: (value) => _validarParaules(
+                  value,
+                  90,
+                  AppTexts.catalegSinopsiLabel,
+                  obligatori: false,
                 ),
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _portadaLocalPathController,
-                decoration: const InputDecoration(
-                  labelText: 'Path local ${AppTexts.catalegPortadaLabel}',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _portadaBase64Controller,
-                minLines: 2,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Base64 ${AppTexts.catalegPortadaLabel}',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: _avisPortada,
-                  icon: const Icon(Icons.add_photo_alternate_rounded),
-                  label: const Text('Afegir caràtula'),
-                ),
-              ),
-              SwitchListTile.adaptive(
-                value: _pendentRevisio,
-                title: const Text(AppTexts.catalegPendentRevisio),
-                onChanged: (value) {
-                  setState(() {
-                    _pendentRevisio = value;
-                  });
-                },
-              ),
-              SwitchListTile.adaptive(
-                value: _actiu,
-                title: Text(
-                  _actiu ? AppTexts.catalegActiu : AppTexts.catalegInactiu,
-                ),
-                onChanged: (value) {
-                  setState(() {
-                    _actiu = value;
-                  });
-                },
+              const SizedBox(height: 4),
+              _PortadaPicker(
+                portadaBase64: _portadaBase64,
+                onSeleccionar: _seleccionarPortada,
+                onLlevar: _llevarPortada,
               ),
               const SizedBox(height: 12),
               FilledButton.icon(
@@ -350,6 +454,89 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PortadaPicker extends StatelessWidget {
+  const _PortadaPicker({
+    required this.portadaBase64,
+    required this.onSeleccionar,
+    required this.onLlevar,
+  });
+
+  final String portadaBase64;
+  final VoidCallback onSeleccionar;
+  final VoidCallback onLlevar;
+
+  @override
+  Widget build(BuildContext context) {
+    final tePortada = portadaBase64.trim().isNotEmpty;
+    Uint8List? bytes;
+
+    if (tePortada) {
+      try {
+        bytes = base64Decode(portadaBase64);
+      } catch (_) {
+        bytes = null;
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppTexts.catalegPortadaLabel,
+          style: Theme.of(context).textTheme.labelLarge,
+        ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 92,
+              height: 124,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8EFE2),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFF2F7D4F)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: bytes == null
+                  ? const Icon(
+                      Icons.menu_book_rounded,
+                      color: Color(0xFF2F7D4F),
+                      size: 42,
+                    )
+                  : Image.memory(bytes, fit: BoxFit.cover),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: onSeleccionar,
+                    icon: const Icon(Icons.add_photo_alternate_rounded),
+                    label: Text(
+                      tePortada
+                          ? AppTexts.catalegCanviarPortada
+                          : AppTexts.catalegAfegirPortada,
+                    ),
+                  ),
+                  if (tePortada)
+                    TextButton.icon(
+                      onPressed: onLlevar,
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      label: const Text(AppTexts.catalegLlevarPortada),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

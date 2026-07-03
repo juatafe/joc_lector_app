@@ -129,8 +129,8 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
         backgroundColor: const Color(0xFFF7F3E8),
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
           child: Form(
             key: _formKey,
             child: Column(
@@ -198,6 +198,7 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _titolController,
+                    maxLength: 80,
                     decoration: const InputDecoration(
                       labelText: AppTexts.titolLabel,
                       border: OutlineInputBorder(),
@@ -212,12 +213,17 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
                         return 'Escriu el títol del llibre.';
                       }
 
+                      if (_comptarParaules(value) > 12) {
+                        return 'El títol pot tindre com a màxim 12 paraules.';
+                      }
+
                       return null;
                     },
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _autorController,
+                    maxLength: 70,
                     decoration: const InputDecoration(
                       labelText: AppTexts.autorLabel,
                       border: OutlineInputBorder(),
@@ -232,26 +238,54 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
                         return 'Escriu l’autor o autora.';
                       }
 
+                      if (_comptarParaules(value) > 10) {
+                        return 'L’autor pot tindre com a màxim 10 paraules.';
+                      }
+
                       return null;
                     },
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _editorialController,
+                    maxLength: 60,
                     decoration: const InputDecoration(
                       labelText: AppTexts.catalegEditorialLabel,
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.business_rounded),
                     ),
+                    validator: (value) {
+                      if (_comptarParaules(value ?? '') > 8) {
+                        return 'L’editorial pot tindre com a màxim 8 paraules.';
+                      }
+
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _isbnController,
+                    maxLength: 17,
                     decoration: const InputDecoration(
                       labelText: AppTexts.catalegIsbnLabel,
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.qr_code_rounded),
                     ),
+                    validator: (value) {
+                      final text = value?.trim() ?? '';
+
+                      if (text.isEmpty) {
+                        return null;
+                      }
+
+                      final net = text.replaceAll(RegExp(r'[\s-]'), '');
+
+                      if (!RegExp(r'^[0-9Xx]{10,13}$').hasMatch(net)) {
+                        return 'Escriu un ISBN vàlid de 10 o 13 caràcters.';
+                      }
+
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -273,8 +307,8 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
 
                       final pagines = int.tryParse(value.trim());
 
-                      if (pagines == null || pagines <= 0) {
-                        return 'Escriu un número vàlid.';
+                      if (pagines == null || pagines <= 0 || pagines > 3000) {
+                        return 'Escriu un nombre de pàgines entre 1 i 3000.';
                       }
 
                       return null;
@@ -299,5 +333,9 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
         ),
       ),
     );
+  }
+
+  int _comptarParaules(String text) {
+    return RegExp(r'\S+').allMatches(text.trim()).length;
   }
 }

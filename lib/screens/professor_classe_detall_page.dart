@@ -470,7 +470,9 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
                       ? Icons.hourglass_top_rounded
                       : Icons.mark_email_read_rounded,
                   title: AppTexts.reenviarCredencials,
-                  subtitle: AppTexts.reenviarCredencialsSub,
+                  subtitle: _reenviantCredencials
+                      ? AppTexts.reenviarCredencialsEnviantSub
+                      : AppTexts.reenviarCredencialsSub,
                   onTap: () {
                     if (!_reenviantCredencials) {
                       _reenviarCredencials();

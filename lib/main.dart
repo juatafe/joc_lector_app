@@ -72,10 +72,43 @@ class JocLectorApp extends StatelessWidget {
     if (path == '/lectures' ||
         path == '/passaport' ||
         view == 'lectures' ||
-        view == 'passaport') {
-      return const AlumnePassaportEntryPage();
+        view == 'passaport' ||
+        view == 'p') {
+      return AlumnePassaportEntryPage(
+        codiClasseInicial: _firstQueryValue(uri, const [
+          'codi_classe',
+          'codiClasse',
+          'class_code',
+          'classe',
+        ]),
+        codiAlumneInicial: _firstQueryValue(uri, const [
+          'codi_alumne',
+          'codiAlumne',
+          'student_code',
+          'codi',
+        ]),
+        nomVisibleInicial: _firstQueryValue(uri, const [
+          'usuari',
+          'nom',
+          'nom_visible',
+          'alias',
+          'alies',
+        ]),
+      );
     }
 
     return const SelectorRolPage();
+  }
+
+  String _firstQueryValue(Uri uri, List<String> keys) {
+    for (final key in keys) {
+      final value = uri.queryParameters[key]?.trim();
+
+      if (value != null && value.isNotEmpty) {
+        return value;
+      }
+    }
+
+    return '';
   }
 }

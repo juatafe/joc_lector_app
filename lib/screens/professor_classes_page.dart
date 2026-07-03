@@ -66,22 +66,15 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
   }
 
   Future<void> _carregarClasses() async {
-    var classes = await ClassesStorageService.carregarClasses();
-    final eliminades = await ClassesStorageService.carregarClassesEliminades();
+    List<ClasseLectora> classes;
 
     try {
       final classesServidor = await const DocentAuthService()
           .carregarClassesProfessor();
-      classes = _fusionarClasses(classes, classesServidor);
+      classes = classesServidor;
       await ClassesStorageService.guardarClasses(classes);
     } catch (_) {
-      // Si el servidor no respon, conservem les classes locals.
-    }
-
-    if (eliminades.isNotEmpty) {
-      classes = classes
-          .where((c) => !eliminades.contains(c.codi.trim().toUpperCase()))
-          .toList();
+      classes = await ClassesStorageService.carregarClasses();
     }
 
     if (!mounted) return;
@@ -92,43 +85,6 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
         ..addAll(classes);
       _carregant = false;
     });
-  }
-
-  List<ClasseLectora> _fusionarClasses(
-    List<ClasseLectora> locals,
-    List<ClasseLectora> servidor,
-  ) {
-    final resultat = [...locals];
-
-    for (final remota in servidor) {
-      final index = resultat.indexWhere((local) {
-        if (remota.serverId.isNotEmpty && local.serverId == remota.serverId) {
-          return true;
-        }
-
-        final mateixCodi =
-            local.codi.trim().toUpperCase() == remota.codi.trim().toUpperCase();
-        final mateixNomIGrup =
-            _netejaCodi(local.nom) == _netejaCodi(remota.nom) &&
-            _netejaCodi(local.curs) == _netejaCodi(remota.curs);
-
-        return mateixCodi || mateixNomIGrup;
-      });
-
-      if (index == -1) {
-        resultat.add(remota);
-      } else {
-        final local = resultat[index];
-        resultat[index] = remota.copyWith(
-          alumnes: local.alumnes.isNotEmpty ? local.alumnes : remota.alumnes,
-          docentEmail: local.docentEmail.isNotEmpty
-              ? local.docentEmail
-              : remota.docentEmail,
-        );
-      }
-    }
-
-    return resultat;
   }
 
   Future<void> _guardarClasses() async {
@@ -408,12 +364,25 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
 
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '${AppTexts.classeCreada} ${classeAmbVincle.totalAlumnes} ${AppTexts.codisIndividuals}',
-        ),
-      ),
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          icon: const Icon(
+            Icons.check_circle_rounded,
+            color: Color(0xFF3F7D58),
+            size: 48,
+          ),
+          title: Text('${AppTexts.classeCreada} ${classeAmbVincle.totalAlumnes} ${AppTexts.codisIndividuals}'),
+          content: const Text(AppTexts.classeCreadaMissatge),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text(AppTexts.classeCreadaEntes),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -465,8 +434,6 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
     } catch (_) {
       // Si el servidor no suporta encara l'eliminació, esborrem localment.
     }
-
-    await ClassesStorageService.marcarClasseEliminada(classe.codi);
 
     setState(() {
       _classes.removeAt(index);

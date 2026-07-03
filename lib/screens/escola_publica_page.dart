@@ -54,7 +54,6 @@ class _PublicSchoolHero extends StatelessWidget {
   const _PublicSchoolHero();
 
   static const _green = Color(0xFF38A832);
-  static const _darkGreen = Color(0xFF123D2A);
 
   @override
   Widget build(BuildContext context) {
@@ -84,17 +83,19 @@ class _PublicSchoolHero extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Container(
-            width: 150,
-            height: 86,
+            width: 200,
+            height: 140,
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(48),
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(color: Colors.black, width: 2),
             ),
-            child: const Icon(
-              Icons.menu_book_rounded,
-              color: _darkGreen,
-              size: 52,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.asset(
+                'assets/images/escola_publica.png',
+                fit: BoxFit.contain,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -104,6 +105,15 @@ class _PublicSchoolHero extends StatelessWidget {
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
               color: Colors.black,
               fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            AppTexts.escolaPublicaIdioma,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Colors.black54,
+              fontStyle: FontStyle.italic,
             ),
           ),
         ],
