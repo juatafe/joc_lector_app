@@ -7,6 +7,7 @@ import '../models/classe_lectora.dart';
 import '../services/auth_storage_service.dart';
 import '../services/centre_storage_service.dart';
 import '../services/classes_storage_service.dart';
+import '../services/docent_auth_service.dart';
 import 'professor_classe_detall_page.dart';
 import '../i18n/app_texts.dart';
 import 'professor_validacions_page.dart';
@@ -64,7 +65,16 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
   }
 
   Future<void> _carregarClasses() async {
-    final classes = await ClassesStorageService.carregarClasses();
+    var classes = await ClassesStorageService.carregarClasses();
+
+    try {
+      final classesServidor = await const DocentAuthService()
+          .carregarClassesProfessor();
+      classes = _fusionarClasses(classes, classesServidor);
+      await ClassesStorageService.guardarClasses(classes);
+    } catch (_) {
+      // Si el servidor no respon, conservem les classes locals.
+    }
 
     if (!mounted) return;
 
@@ -74,6 +84,43 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
         ..addAll(classes);
       _carregant = false;
     });
+  }
+
+  List<ClasseLectora> _fusionarClasses(
+    List<ClasseLectora> locals,
+    List<ClasseLectora> servidor,
+  ) {
+    final resultat = [...locals];
+
+    for (final remota in servidor) {
+      final index = resultat.indexWhere((local) {
+        if (remota.serverId.isNotEmpty && local.serverId == remota.serverId) {
+          return true;
+        }
+
+        final mateixCodi =
+            local.codi.trim().toUpperCase() == remota.codi.trim().toUpperCase();
+        final mateixNomIGrup =
+            _netejaCodi(local.nom) == _netejaCodi(remota.nom) &&
+            _netejaCodi(local.curs) == _netejaCodi(remota.curs);
+
+        return mateixCodi || mateixNomIGrup;
+      });
+
+      if (index == -1) {
+        resultat.add(remota);
+      } else {
+        final local = resultat[index];
+        resultat[index] = remota.copyWith(
+          alumnes: local.alumnes.isNotEmpty ? local.alumnes : remota.alumnes,
+          docentEmail: local.docentEmail.isNotEmpty
+              ? local.docentEmail
+              : remota.docentEmail,
+        );
+      }
+    }
+
+    return resultat;
   }
 
   Future<void> _guardarClasses() async {

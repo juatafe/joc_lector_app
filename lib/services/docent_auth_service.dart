@@ -1,4 +1,5 @@
 import '../models/docent_session.dart';
+import '../models/classe_lectora.dart';
 import 'api_client.dart';
 import 'auth_storage_service.dart';
 
@@ -129,6 +130,26 @@ class DocentAuthService {
     );
 
     _ensureOk(data);
+  }
+
+  Future<List<ClasseLectora>> carregarClassesProfessor() async {
+    final data = await client.postJson(
+      '/joc_lector/api/professor/classes',
+      body: const {},
+      autenticat: true,
+    );
+
+    _ensureOk(data);
+
+    final rawClasses = data['classes'];
+    if (rawClasses is! List) {
+      return const [];
+    }
+
+    return rawClasses
+        .whereType<Map>()
+        .map((item) => ClasseLectora.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
   }
 
   void _validaEmail(String email) {

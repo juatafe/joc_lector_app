@@ -123,6 +123,14 @@ $etiquetes
     );
   }
 
+  void _mostrarCredencial(BuildContext context, AlumneClasse alumne) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => _CredencialAlumnePage(classe: classe, alumne: alumne),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final alumnes = classe.alumnes;
@@ -196,6 +204,7 @@ $etiquetes
 
                           return Card(
                             child: ListTile(
+                              onTap: () => _mostrarCredencial(context, alumne),
                               leading: CircleAvatar(
                                 backgroundColor: const Color(0xFF3F7D58),
                                 foregroundColor: Colors.white,
@@ -213,12 +222,121 @@ $etiquetes
                               trailing: IconButton(
                                 icon: const Icon(Icons.copy_rounded),
                                 onPressed: () => _copiarCodi(context, alumne),
+                                tooltip: 'Copiar codi',
                               ),
                             ),
                           );
                         },
                       ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CredencialAlumnePage extends StatelessWidget {
+  const _CredencialAlumnePage({required this.classe, required this.alumne});
+
+  final ClasseLectora classe;
+  final AlumneClasse alumne;
+
+  Future<void> _copiarCodi(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: alumne.codiAcces));
+
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Codi copiat: ${alumne.codiAcces}')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ordre = alumne.ordre.toString().padLeft(2, '0');
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F3E8),
+      appBar: AppBar(
+        title: const Text('Credencial de lectura'),
+        backgroundColor: const Color(0xFFF7F3E8),
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Spacer(),
+              const Icon(
+                Icons.badge_rounded,
+                size: 84,
+                color: Color(0xFF3F7D58),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                classe.nom,
+                textAlign: TextAlign.center,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                classe.curs,
+                textAlign: TextAlign.center,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLarge?.copyWith(color: Colors.black54),
+              ),
+              const SizedBox(height: 28),
+              Card(
+                color: Colors.white.withValues(alpha: 0.86),
+                child: Padding(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        '#$ordre',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(
+                              color: const Color(0xFF3F7D58),
+                              fontWeight: FontWeight.w900,
+                            ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text('Usuari'),
+                      Text(
+                        '${alumne.idLlista} · ${alumne.etiqueta}',
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 22),
+                      const Text('Codi'),
+                      SelectableText(
+                        alumne.codiAcces,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.displaySmall
+                            ?.copyWith(
+                              color: const Color(0xFF123D2A),
+                              fontWeight: FontWeight.w900,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                onPressed: () => _copiarCodi(context),
+                icon: const Icon(Icons.copy_rounded),
+                label: const Text('Copiar codi'),
+              ),
+              const Spacer(),
             ],
           ),
         ),

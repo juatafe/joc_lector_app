@@ -56,7 +56,11 @@ class AlumneClasse {
         json['animal'] ?? json['alias'] ?? json['nom_visible'],
       ),
       codiAcces: _readString(
-        json['codiAcces'] ?? json['accessCode'] ?? json['app_uid'],
+        json['codiAcces'] ??
+            json['accessCode'] ??
+            json['codi_alumne'] ??
+            json['student_code'] ??
+            json['app_uid'],
       ),
       actiu: _readBool(json['actiu'] ?? json['active']),
       dataActivacio: _readString(json['dataActivacio'] ?? json['activatedAt']),
@@ -74,6 +78,8 @@ class ClasseLectora {
     this.centreId = '',
     this.docentId = '',
     this.docentEmail = '',
+    this.serverId = '',
+    this.alumneCount,
   });
 
   final String nom;
@@ -84,6 +90,10 @@ class ClasseLectora {
   final String centreId;
   final String docentId;
   final String docentEmail;
+  final String serverId;
+  final int? alumneCount;
+
+  int get totalAlumnes => alumneCount ?? alumnes.length;
 
   ClasseLectora copyWith({
     String? nom,
@@ -94,6 +104,8 @@ class ClasseLectora {
     String? centreId,
     String? docentId,
     String? docentEmail,
+    String? serverId,
+    int? alumneCount,
   }) {
     return ClasseLectora(
       nom: nom ?? this.nom,
@@ -104,6 +116,8 @@ class ClasseLectora {
       centreId: centreId ?? this.centreId,
       docentId: docentId ?? this.docentId,
       docentEmail: docentEmail ?? this.docentEmail,
+      serverId: serverId ?? this.serverId,
+      alumneCount: alumneCount ?? this.alumneCount,
     );
   }
 
@@ -117,6 +131,8 @@ class ClasseLectora {
       'centreId': centreId,
       'docentId': docentId,
       'docentEmail': docentEmail,
+      'serverId': serverId,
+      'alumneCount': alumneCount,
     };
   }
 
@@ -136,12 +152,16 @@ class ClasseLectora {
       nom: _readString(json['nom'] ?? json['name']),
       curs: _readString(
         json['curs'] ??
+            json['curs_grup'] ??
             json['curs_academic'] ??
             json['nivell'] ??
             json['course'],
       ),
       codi: _readString(
-        json['codi'] ?? json['classCode'] ?? json['codi_acces'],
+        json['codi'] ??
+            json['classCode'] ??
+            json['access_code'] ??
+            json['codi_acces'],
       ),
       dataCreacio: _readString(json['dataCreacio'] ?? json['createdAt']),
       alumnes: alumnes,
@@ -150,6 +170,15 @@ class ClasseLectora {
       ),
       docentId: _readString(json['docentId'] ?? json['teacherId']),
       docentEmail: _readString(json['docentEmail'] ?? json['teacherEmail']),
+      serverId: _readString(
+        json['serverId'] ??
+            json['server_id'] ??
+            json['classe_id'] ??
+            json['id'],
+      ),
+      alumneCount: _readNullableInt(
+        json['alumneCount'] ?? json['alumne_count'] ?? json['students_count'],
+      ),
     );
   }
 }
@@ -184,6 +213,26 @@ int _readInt(dynamic value) {
   }
 
   return 0;
+}
+
+int? _readNullableInt(dynamic value) {
+  if (value == null) {
+    return null;
+  }
+
+  if (value is int) {
+    return value;
+  }
+
+  if (value is double) {
+    return value.toInt();
+  }
+
+  if (value is String) {
+    return int.tryParse(value);
+  }
+
+  return null;
 }
 
 bool _readBool(dynamic value) {

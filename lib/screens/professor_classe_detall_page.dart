@@ -93,6 +93,13 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
   }
 
   Future<void> _reenviarCredencials() async {
+    if (widget.classe.serverId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(AppTexts.credencialsClasseLocal)),
+      );
+      return;
+    }
+
     setState(() {
       _reenviantCredencials = true;
     });
@@ -100,6 +107,7 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
     try {
       await const DocentAuthService().reenviarCredencialsClasse(
         codiClasse: widget.classe.codi,
+        classeId: widget.classe.serverId,
       );
 
       if (!mounted) return;
@@ -276,7 +284,7 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
                             Expanded(
                               child: JocStatCard(
                                 icon: Icons.school_rounded,
-                                title: '${classe.alumnes.length}',
+                                title: '${classe.totalAlumnes}',
                                 subtitle: AppTexts.classeAlumnat,
                               ),
                             ),
@@ -365,7 +373,7 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
                 JocActionCard(
                   icon: Icons.badge_rounded,
                   title: AppTexts.classeCodisLectura,
-                  subtitle: '${classe.alumnes.length} codis individuals',
+                  subtitle: '${classe.totalAlumnes} codis individuals',
                   onTap: _obrirAlumnes,
                 ),
 

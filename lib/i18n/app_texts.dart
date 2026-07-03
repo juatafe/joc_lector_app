@@ -244,6 +244,8 @@ class AppTexts {
       'Torna a enviar al teu correu el PDF amb els codis del grup';
   static const credencialsReenviades =
       'Hem reenviat les credencials del grup al teu correu.';
+  static const credencialsClasseLocal =
+      'Esta classe encara no està vinculada al servidor. Actualitza les classes o crea el grup en Odoo abans de reenviar el PDF.';
 
   static const lectures = 'Lectures';
   static const lecturesRevisar = 'Lectures per revisar';
