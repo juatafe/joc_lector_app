@@ -137,7 +137,7 @@ class AppTexts {
   static const alumneClasseContextSub =
       'Connecta\'t amb el codi per activar punts, validació docent, reptes i rànquing.';
   static const alumnePosicioSub =
-      'La posició depén d\'una sessió activa amb Odoo i classe del centre.';
+      'La posició depén d\'una sessió activa amb Joc Lector i classe del centre.';
   static const campObligatori = 'Completa els camps obligatoris.';
   static const emailNoValid = 'Escriu un email vàlid.';
   static const privacyAcceptarCheck =
@@ -259,7 +259,7 @@ class AppTexts {
   static const credencialsReenviades =
       'Hem reenviat les credencials del grup al teu correu. Paciència, pot tardar uns minuts a arribar.';
   static const credencialsClasseLocal =
-      'Esta classe encara no està vinculada al servidor. Actualitza les classes o crea el grup en Odoo abans de reenviar el PDF.';
+      'Esta classe encara no està vinculada al servidor. Actualitza les classes o crea el grup en el servidor abans de reenviar el PDF.';
 
   static const lectures = 'Lectures';
   static const lecturesRevisar = 'Lectures per revisar';

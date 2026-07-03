@@ -5,7 +5,9 @@ import 'package:http/http.dart' as http;
 import '../models/llibre.dart';
 import '../models/llibre_cataleg.dart';
 import '../models/odoo_sync.dart';
+import '../models/repte_lector.dart';
 import 'api_client.dart';
+import 'auth_storage_service.dart';
 import 'odoo_backend_config_service.dart';
 
 class OdooApiService {
@@ -105,6 +107,66 @@ class OdooApiService {
         .whereType<Map>()
         .map((item) => LlibreCataleg.fromJson(Map<String, dynamic>.from(item)))
         .toList();
+  }
+
+  Future<List<RepteLector>> carregarReptesProfessor({
+    required String codiClasse,
+    String classeId = '',
+  }) async {
+    final token = await AuthStorageService.carregarToken() ?? '';
+    final data = await _post(
+      '/joc_lector/api/professor/reptes',
+      token: token,
+      body: {
+        if (token.isNotEmpty) 'token_docent': token,
+        if (token.isNotEmpty) 'docent_token': token,
+        if (codiClasse.trim().isNotEmpty) 'codi_classe': codiClasse.trim(),
+        if (codiClasse.trim().isNotEmpty) 'class_code': codiClasse.trim(),
+        if (classeId.trim().isNotEmpty) 'classe_id': classeId.trim(),
+        if (classeId.trim().isNotEmpty) 'class_id': classeId.trim(),
+      },
+    );
+
+    return _readReptes(data);
+  }
+
+  Future<RepteLector> guardarRepteProfessor(RepteLector repte) async {
+    final token = await AuthStorageService.carregarToken() ?? '';
+    final data = await _post(
+      '/joc_lector/api/professor/repte/guardar',
+      token: token,
+      body: {
+        if (token.isNotEmpty) 'token_docent': token,
+        if (token.isNotEmpty) 'docent_token': token,
+        ..._reptePayload(repte),
+      },
+    );
+
+    final rawRepte = data['repte'] ?? data['challenge'] ?? data['data'];
+    if (rawRepte is Map) {
+      return RepteLector.fromJson(Map<String, dynamic>.from(rawRepte));
+    }
+
+    return repte;
+  }
+
+  Future<List<RepteLector>> carregarReptesAlumne({
+    required String token,
+    required String appUid,
+    String codiClasse = '',
+  }) async {
+    final data = await _post(
+      '/joc_lector/api/alumne/reptes',
+      token: token,
+      body: {
+        'token': token,
+        'app_uid': appUid,
+        if (codiClasse.trim().isNotEmpty) 'codi_classe': codiClasse.trim(),
+        if (codiClasse.trim().isNotEmpty) 'class_code': codiClasse.trim(),
+      },
+    );
+
+    return _readReptes(data);
   }
 
   Future<OdooRankingMeu> carregarRankingMeu({
@@ -229,6 +291,58 @@ class OdooApiService {
       'visiblePublicament': lectura.visiblePublicament,
       'estatValidacio': lectura.validacio,
       'updatedAt': lectura.dataActualitzacio,
+    };
+  }
+
+  List<RepteLector> _readReptes(Map<String, dynamic> data) {
+    final nestedData = data['data'];
+    final rawReptes =
+        data['reptes'] ??
+        data['challenges'] ??
+        data['items'] ??
+        (nestedData is Map
+            ? nestedData['reptes'] ??
+                  nestedData['challenges'] ??
+                  nestedData['items']
+            : nestedData);
+
+    if (rawReptes is! List) {
+      return const [];
+    }
+
+    return rawReptes
+        .whereType<Map>()
+        .map((item) => RepteLector.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
+  Map<String, dynamic> _reptePayload(RepteLector repte) {
+    return {
+      'id': repte.id,
+      'repte_id': repte.id,
+      'titol': repte.titol,
+      'name': repte.titol,
+      'descripcio': repte.descripcio,
+      'description': repte.descripcio,
+      'tipus': repte.tipus,
+      'type': repte.tipus,
+      'objectiu': repte.objectiu,
+      'punts': repte.punts,
+      'codi_classe': repte.codiClasse,
+      'class_code': repte.codiClasse,
+      'data_inici': repte.dataInici,
+      'data_fi': repte.dataFi,
+      'actiu': repte.actiu,
+      'mode_completat': repte.modeCompletat,
+      'llibre_ids': repte.llibresObjectiuIds,
+      'llibres': repte.llibresObjectiu
+          .map((llibre) => llibre.toJson())
+          .toList(),
+      'bingo_caselles': repte.bingoCaselles
+          .map((casella) => casella.toJson())
+          .toList(),
+      'fites': repte.fites.map((fita) => fita.toJson()).toList(),
+      'etiquetes': repte.etiquetesObjectiu,
     };
   }
 

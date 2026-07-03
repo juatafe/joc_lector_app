@@ -173,6 +173,110 @@ class FitaRepte {
   }
 }
 
+class LlibreRepte {
+  const LlibreRepte({
+    required this.id,
+    required this.titol,
+    this.autor = '',
+    this.isbn = '',
+  });
+
+  final String id;
+  final String titol;
+  final String autor;
+  final String isbn;
+
+  Map<String, dynamic> toJson() {
+    return {'id': id, 'titol': titol, 'autor': autor, 'isbn': isbn};
+  }
+
+  factory LlibreRepte.fromJson(Map<String, dynamic> json) {
+    return LlibreRepte(
+      id: _readString(
+        json['id'] ??
+            json['llibre_id'] ??
+            json['book_id'] ??
+            json['cataleg_id'],
+      ),
+      titol: _readString(json['titol'] ?? json['title'] ?? json['name']),
+      autor: _readString(json['autor'] ?? json['author']),
+      isbn: _readString(json['isbn']),
+    );
+  }
+}
+
+class BingoCasellaRepte {
+  const BingoCasellaRepte({
+    required this.id,
+    required this.titol,
+    this.descripcio = '',
+    this.llibres = const [],
+    this.completada = false,
+  });
+
+  final String id;
+  final String titol;
+  final String descripcio;
+  final List<LlibreRepte> llibres;
+  final bool completada;
+
+  BingoCasellaRepte copyWith({
+    String? id,
+    String? titol,
+    String? descripcio,
+    List<LlibreRepte>? llibres,
+    bool? completada,
+  }) {
+    return BingoCasellaRepte(
+      id: id ?? this.id,
+      titol: titol ?? this.titol,
+      descripcio: descripcio ?? this.descripcio,
+      llibres: llibres ?? this.llibres,
+      completada: completada ?? this.completada,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'titol': titol,
+      'descripcio': descripcio,
+      'llibres': llibres.map((llibre) => llibre.toJson()).toList(),
+      'llibre_ids': llibres.map((llibre) => llibre.id).toList(),
+      'completada': completada,
+    };
+  }
+
+  factory BingoCasellaRepte.fromJson(Map<String, dynamic> json) {
+    final llibres = <LlibreRepte>[];
+    final rawLlibres =
+        json['llibres'] ?? json['books'] ?? json['llibre_ids'] ?? const [];
+
+    if (rawLlibres is List) {
+      for (final item in rawLlibres) {
+        if (item is Map) {
+          llibres.add(LlibreRepte.fromJson(Map<String, dynamic>.from(item)));
+        } else {
+          final id = _readString(item);
+          if (id.isNotEmpty) {
+            llibres.add(LlibreRepte(id: id, titol: ''));
+          }
+        }
+      }
+    }
+
+    return BingoCasellaRepte(
+      id: _readString(json['id'] ?? json['casella_id'] ?? json['cell_id']),
+      titol: _readString(json['titol'] ?? json['title'] ?? json['name']),
+      descripcio: _readString(json['descripcio'] ?? json['description']),
+      llibres: llibres,
+      completada: _readBool(
+        json['completada'] ?? json['completed'] ?? json['done'],
+      ),
+    );
+  }
+}
+
 class RepteLector {
   const RepteLector({
     required this.id,
@@ -188,7 +292,12 @@ class RepteLector {
     this.fites = const [],
     this.etiquetesObjectiu = const [],
     this.llibresObjectiuIds = const [],
+    this.llibresObjectiu = const [],
+    this.bingoCaselles = const [],
     this.modeCompletat = ModeCompletatRepte.totes,
+    this.progres = 0,
+    this.punts = 0,
+    this.completat = false,
   });
 
   final String id;
@@ -204,7 +313,12 @@ class RepteLector {
   final List<FitaRepte> fites;
   final List<String> etiquetesObjectiu;
   final List<String> llibresObjectiuIds;
+  final List<LlibreRepte> llibresObjectiu;
+  final List<BingoCasellaRepte> bingoCaselles;
   final String modeCompletat;
+  final int progres;
+  final int punts;
+  final bool completat;
 
   RepteLector copyWith({
     String? id,
@@ -220,7 +334,12 @@ class RepteLector {
     List<FitaRepte>? fites,
     List<String>? etiquetesObjectiu,
     List<String>? llibresObjectiuIds,
+    List<LlibreRepte>? llibresObjectiu,
+    List<BingoCasellaRepte>? bingoCaselles,
     String? modeCompletat,
+    int? progres,
+    int? punts,
+    bool? completat,
   }) {
     return RepteLector(
       id: id ?? this.id,
@@ -236,7 +355,12 @@ class RepteLector {
       fites: fites ?? this.fites,
       etiquetesObjectiu: etiquetesObjectiu ?? this.etiquetesObjectiu,
       llibresObjectiuIds: llibresObjectiuIds ?? this.llibresObjectiuIds,
+      llibresObjectiu: llibresObjectiu ?? this.llibresObjectiu,
+      bingoCaselles: bingoCaselles ?? this.bingoCaselles,
       modeCompletat: modeCompletat ?? this.modeCompletat,
+      progres: progres ?? this.progres,
+      punts: punts ?? this.punts,
+      completat: completat ?? this.completat,
     );
   }
 
@@ -255,7 +379,19 @@ class RepteLector {
       'fites': fites.map((fita) => fita.toJson()).toList(),
       'etiquetesObjectiu': etiquetesObjectiu,
       'llibresObjectiuIds': llibresObjectiuIds,
+      'llibre_ids': llibresObjectiuIds,
+      'llibresObjectiu': llibresObjectiu
+          .map((llibre) => llibre.toJson())
+          .toList(),
+      'llibres': llibresObjectiu.map((llibre) => llibre.toJson()).toList(),
+      'bingo_caselles': bingoCaselles
+          .map((casella) => casella.toJson())
+          .toList(),
       'modeCompletat': modeCompletat,
+      'mode_completat': modeCompletat,
+      'progres': progres,
+      'punts': punts,
+      'completat': completat,
     };
   }
 
@@ -271,22 +407,51 @@ class RepteLector {
       }
     }
 
+    final llibresObjectiu = _llistaLlibres(
+      json['llibresObjectiu'] ?? json['llibres'] ?? json['books'],
+    );
+    final llibresObjectiuIds = _llistaStrings(
+      json['llibresObjectiuIds'] ?? json['llibre_ids'] ?? json['book_ids'],
+    );
+    final bingoCaselles = _llistaCaselles(
+      json['bingoCaselles'] ?? json['bingo_caselles'] ?? json['bingo_cells'],
+    );
+
     return RepteLector(
-      id: json['id'] as String? ?? '',
-      titol: json['titol'] as String? ?? '',
-      descripcio: json['descripcio'] as String? ?? '',
-      tipus: json['tipus'] as String? ?? TipusRepte.llibres,
-      objectiu: json['objectiu'] as int? ?? 0,
-      codiClasse: json['codiClasse'] as String? ?? '',
-      dataInici: json['dataInici'] as String? ?? '',
-      dataFi: json['dataFi'] as String? ?? '',
-      actiu: json['actiu'] as bool? ?? true,
-      dataCreacio: json['dataCreacio'] as String? ?? '',
+      id: _readString(json['id'] ?? json['server_id']),
+      titol: _readString(json['titol'] ?? json['name'] ?? json['title']),
+      descripcio: _readString(
+        json['descripcio'] ?? json['description'] ?? json['resum'],
+      ),
+      tipus: _readString(json['tipus'] ?? json['type']).isEmpty
+          ? TipusRepte.llibres
+          : _readString(json['tipus'] ?? json['type']),
+      objectiu: _readInt(json['objectiu'] ?? json['target'] ?? json['goal']),
+      codiClasse: _readString(
+        json['codiClasse'] ?? json['codi_classe'] ?? json['class_code'],
+      ),
+      dataInici: _readString(json['dataInici'] ?? json['data_inici']),
+      dataFi: _readString(json['dataFi'] ?? json['data_fi']),
+      actiu: json.containsKey('actiu') || json.containsKey('active')
+          ? _readBool(json['actiu'] ?? json['active'])
+          : true,
+      dataCreacio: _readString(json['dataCreacio'] ?? json['created_at']),
       fites: fites,
-      etiquetesObjectiu: _llistaStrings(json['etiquetesObjectiu']),
-      llibresObjectiuIds: _llistaStrings(json['llibresObjectiuIds']),
+      etiquetesObjectiu: _llistaStrings(
+        json['etiquetesObjectiu'] ?? json['etiquetes'] ?? json['tags'],
+      ),
+      llibresObjectiuIds: llibresObjectiuIds.isNotEmpty
+          ? llibresObjectiuIds
+          : llibresObjectiu.map((llibre) => llibre.id).toList(),
+      llibresObjectiu: llibresObjectiu,
+      bingoCaselles: bingoCaselles,
       modeCompletat:
-          json['modeCompletat'] as String? ?? ModeCompletatRepte.totes,
+          _readString(json['modeCompletat'] ?? json['mode_completat']).isEmpty
+          ? ModeCompletatRepte.totes
+          : _readString(json['modeCompletat'] ?? json['mode_completat']),
+      progres: _readInt(json['progres'] ?? json['progress']),
+      punts: _readInt(json['punts'] ?? json['points']),
+      completat: _readBool(json['completat'] ?? json['completed']),
     );
   }
 
@@ -295,6 +460,80 @@ class RepteLector {
       return [];
     }
 
-    return value.whereType<String>().toList();
+    return value
+        .map((item) => _readString(item).trim())
+        .where((item) => item.isNotEmpty)
+        .toList();
   }
+
+  static List<LlibreRepte> _llistaLlibres(dynamic value) {
+    if (value is! List) {
+      return [];
+    }
+
+    return value
+        .map((item) {
+          if (item is Map) {
+            return LlibreRepte.fromJson(Map<String, dynamic>.from(item));
+          }
+          final id = _readString(item);
+          return id.isEmpty ? null : LlibreRepte(id: id, titol: '');
+        })
+        .whereType<LlibreRepte>()
+        .toList();
+  }
+
+  static List<BingoCasellaRepte> _llistaCaselles(dynamic value) {
+    if (value is! List) {
+      return [];
+    }
+
+    return value
+        .whereType<Map>()
+        .map(
+          (item) => BingoCasellaRepte.fromJson(Map<String, dynamic>.from(item)),
+        )
+        .toList();
+  }
+}
+
+String _readString(dynamic value) {
+  if (value == null) {
+    return '';
+  }
+
+  return value.toString();
+}
+
+int _readInt(dynamic value) {
+  if (value is int) {
+    return value;
+  }
+
+  if (value is double) {
+    return value.toInt();
+  }
+
+  if (value is String) {
+    return int.tryParse(value.trim()) ?? 0;
+  }
+
+  return 0;
+}
+
+bool _readBool(dynamic value) {
+  if (value is bool) {
+    return value;
+  }
+
+  if (value is int) {
+    return value != 0;
+  }
+
+  if (value is String) {
+    final normalized = value.trim().toLowerCase();
+    return normalized == 'true' || normalized == '1' || normalized == 'yes';
+  }
+
+  return false;
 }

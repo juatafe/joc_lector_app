@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import '../i18n/app_texts.dart';
 import '../models/classe_lectora.dart';
 import '../models/llibre.dart';
+import '../models/llibre_cataleg.dart';
 import '../models/repte_lector.dart';
+import '../services/cataleg_llibres_service.dart';
 import '../services/classes_storage_service.dart';
 import '../services/llibres_storage_service.dart';
+import '../services/odoo_api_service.dart';
 import '../services/reptes_storage_service.dart';
 import '../theme/joc_colors.dart';
 import '../widgets/joc_header.dart';
@@ -31,9 +34,24 @@ class _ProfessorReptesPageState extends State<ProfessorReptesPage> {
   }
 
   Future<void> _carregarReptes() async {
-    final reptes = await ReptesStorageService.carregarReptesClasse(
-      widget.codiClasse,
-    );
+    var reptes = <RepteLector>[];
+    try {
+      reptes = await OdooApiService().carregarReptesProfessor(
+        codiClasse: widget.codiClasse,
+      );
+      if (reptes.isNotEmpty) {
+        final locals = await ReptesStorageService.carregarReptes();
+        final altres = locals
+            .where((repte) => repte.codiClasse != widget.codiClasse)
+            .toList();
+        await ReptesStorageService.guardarReptes([...altres, ...reptes]);
+      }
+    } catch (_) {
+      reptes = await ReptesStorageService.carregarReptesClasse(
+        widget.codiClasse,
+      );
+    }
+
     if (!mounted) return;
     setState(() {
       _reptes = reptes;
@@ -56,7 +74,18 @@ class _ProfessorReptesPageState extends State<ProfessorReptesPage> {
 
     if (resultat == null) return;
 
-    await ReptesStorageService.afegirRepte(resultat);
+    var repteGuardat = resultat;
+    try {
+      repteGuardat = await OdooApiService().guardarRepteProfessor(resultat);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Repte guardat en local: $error')),
+        );
+      }
+    }
+
+    await ReptesStorageService.afegirRepte(repteGuardat);
     await _carregarReptes();
 
     if (!mounted) return;
@@ -97,6 +126,9 @@ class _ProfessorReptesPageState extends State<ProfessorReptesPage> {
 
   Future<void> _toggleActiu(RepteLector repte) async {
     final actualitzat = repte.copyWith(actiu: !repte.actiu);
+    try {
+      await OdooApiService().guardarRepteProfessor(actualitzat);
+    } catch (_) {}
     await ReptesStorageService.actualitzarRepte(actualitzat);
     await _carregarReptes();
   }
@@ -232,7 +264,9 @@ class _ProfessorReptesPageState extends State<ProfessorReptesPage> {
                     repte: repte,
                     onToggle: () => _toggleActiu(repte),
                     onDelete: () => _eliminarRepte(repte),
-                    calcularProgres: () => _calcularProgres(repte),
+                    calcularProgres: () async => repte.progres > 0
+                        ? repte.progres
+                        : _calcularProgres(repte),
                   ),
                 ),
                 const SizedBox(height: 80),
@@ -511,6 +545,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
   final _titolController = TextEditingController();
   final _descripcioController = TextEditingController();
   final _objectiuController = TextEditingController(text: '3');
+  final _puntsController = TextEditingController(text: '10');
   final _etiquetesController = TextEditingController();
   final _llibresObjectiuController = TextEditingController();
   final _preguntaEnigmaController = TextEditingController();
@@ -531,12 +566,15 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
   String _modeLecturesConcretes = ModeCompletatRepte.totes;
   final List<_FitaDraft> _fitesGimcana = [_FitaDraft()];
   final List<TextEditingController> _bingoControllers = [];
+  final List<List<LlibreCataleg>> _bingoLlibres = [];
+  final List<LlibreCataleg> _llibresObjectiu = [];
 
   @override
   void dispose() {
     _titolController.dispose();
     _descripcioController.dispose();
     _objectiuController.dispose();
+    _puntsController.dispose();
     _etiquetesController.dispose();
     _llibresObjectiuController.dispose();
     _preguntaEnigmaController.dispose();
@@ -566,6 +604,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
       _tipusSeleccionat = tipus;
       _etiquetesController.clear();
       _llibresObjectiuController.clear();
+      _llibresObjectiu.clear();
       _preguntaEnigmaController.clear();
       _respostaEnigmaController.clear();
       _justificacioEnigmaController.clear();
@@ -583,6 +622,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
       _condicioPeriode = ModeCompletatRepte.periodeLecturaRevisada;
       _modeColleccio = ModeCompletatRepte.totes;
       _modeLecturesConcretes = ModeCompletatRepte.totes;
+      _prepararBingo();
 
       if (tipus == TipusRepte.periode || tipus == TipusRepte.enigma) {
         _objectiuController.text = '1';
@@ -623,9 +663,60 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
 
     for (final text in casellesInicials) {
       _bingoControllers.add(TextEditingController(text: text));
+      _bingoLlibres.add([]);
     }
 
     _casellesBingoController.text = casellesInicials.join(', ');
+  }
+
+  LlibreRepte _llibreRepte(LlibreCataleg llibre) {
+    return LlibreRepte(
+      id: llibre.id,
+      titol: llibre.titol,
+      autor: llibre.autor,
+      isbn: llibre.isbn,
+    );
+  }
+
+  Future<void> _seleccionarLlibresObjectiu() async {
+    final seleccionats = await _obrirSelectorLlibres(_llibresObjectiu);
+    if (seleccionats == null) return;
+
+    setState(() {
+      _llibresObjectiu
+        ..clear()
+        ..addAll(seleccionats);
+      _llibresObjectiuController.text = seleccionats
+          .map((llibre) => llibre.titol)
+          .join(', ');
+      if (_tipusSeleccionat == TipusRepte.lecturesConcretes &&
+          seleccionats.isNotEmpty) {
+        _objectiuController.text = seleccionats.length.toString();
+      }
+    });
+  }
+
+  Future<void> _seleccionarLlibresCasella(int index) async {
+    final seleccionats = await _obrirSelectorLlibres(_bingoLlibres[index]);
+    if (seleccionats == null) return;
+
+    setState(() {
+      _bingoLlibres[index] = seleccionats;
+      if (_bingoControllers[index].text.trim().isEmpty &&
+          seleccionats.length == 1) {
+        _bingoControllers[index].text = seleccionats.first.titol;
+      }
+    });
+  }
+
+  Future<List<LlibreCataleg>?> _obrirSelectorLlibres(
+    List<LlibreCataleg> seleccionInicial,
+  ) {
+    return showDialog<List<LlibreCataleg>>(
+      context: context,
+      builder: (_) =>
+          _DialogSelectorLlibresCataleg(seleccionInicial: seleccionInicial),
+    );
   }
 
   bool get _mostraObjectiu {
@@ -807,6 +898,9 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
         ? _fitesGimcana.length
         : _tipusSeleccionat == TipusRepte.bingo
         ? _bingoControllers.length
+        : _tipusSeleccionat == TipusRepte.lecturesConcretes &&
+              _llibresObjectiu.isNotEmpty
+        ? _llibresObjectiu.length
         : _tipusSeleccionat == TipusRepte.personalitzat &&
               _objectiuController.text.trim().isEmpty
         ? 1
@@ -817,9 +911,10 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
 
     final etiquetesObjectiu = switch (_tipusSeleccionat) {
       TipusRepte.colleccio => _separarValors(_etiquetesController.text),
-      TipusRepte.lecturesConcretes => _separarValors(
-        _llibresObjectiuController.text,
-      ),
+      TipusRepte.lecturesConcretes =>
+        _llibresObjectiu.isNotEmpty
+            ? _llibresObjectiu.map((llibre) => llibre.titol).toList()
+            : _separarValors(_llibresObjectiuController.text),
       TipusRepte.bingo =>
         _bingoControllers
             .map((controller) => controller.text.trim())
@@ -840,10 +935,32 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
       dataCreacio: DateTime.now().toIso8601String(),
       fites: _crearFites(objectiu),
       etiquetesObjectiu: etiquetesObjectiu,
+      llibresObjectiuIds: _llibresObjectiu.map((llibre) => llibre.id).toList(),
+      llibresObjectiu: _llibresObjectiu.map(_llibreRepte).toList(),
+      bingoCaselles: _crearCasellesBingo(),
       modeCompletat: _modeCompletatSeleccionat,
+      punts: int.tryParse(_puntsController.text.trim()) ?? 0,
     );
 
     Navigator.of(context).pop(repte);
+  }
+
+  List<BingoCasellaRepte> _crearCasellesBingo() {
+    if (_tipusSeleccionat != TipusRepte.bingo) {
+      return const [];
+    }
+
+    return List.generate(_bingoControllers.length, (index) {
+      final titol = _bingoControllers[index].text.trim();
+      return BingoCasellaRepte(
+        id: '${widget.generarId()}_bingo_$index',
+        titol: titol.isEmpty
+            ? '${AppTexts.repteCasellaBingo} ${index + 1}'
+            : titol,
+        descripcio: titol,
+        llibres: _bingoLlibres[index].map(_llibreRepte).toList(),
+      );
+    });
   }
 
   String get _modeCompletatSeleccionat {
@@ -1122,6 +1239,25 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
           ),
         ),
         const SizedBox(height: 12),
+        TextFormField(
+          controller: _puntsController,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Punts del repte',
+            border: OutlineInputBorder(),
+            prefixIcon: Icon(Icons.stars_rounded),
+          ),
+          validator: (value) {
+            final text = value?.trim() ?? '';
+            if (text.isEmpty) return null;
+            final punts = int.tryParse(text);
+            if (punts == null || punts < 0) {
+              return 'Cal indicar punts vàlids.';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
@@ -1207,6 +1343,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
         _resumFila(AppTexts.repteDescripcioFinal, _descripcioFinalRepte),
         if (dates.isNotEmpty) _resumFila('Dates', dates),
         _resumFila(AppTexts.objectiuRepte, objectiu),
+        _resumFila('Punts', _puntsController.text.trim()),
         ..._resumConfiguracio(),
       ],
     );
@@ -1218,6 +1355,8 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
       case TipusRepte.lecturesConcretes:
         final valors = _tipusSeleccionat == TipusRepte.colleccio
             ? _separarValors(_etiquetesController.text)
+            : _llibresObjectiu.isNotEmpty
+            ? _llibresObjectiu.map((llibre) => llibre.titol).toList()
             : _separarValors(_llibresObjectiuController.text);
         return [
           _resumFila(AppTexts.repteResumEtiquetes, valors.join(', ')),
@@ -1234,11 +1373,15 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
       case TipusRepte.enigma:
         return [_resumFila(TipusRepte.label(TipusRepte.enigma), '1')];
       case TipusRepte.bingo:
+        final casellesAmbLlibres = _bingoLlibres
+            .where((llibres) => llibres.isNotEmpty)
+            .length;
         return [
           _resumFila(
             AppTexts.repteResumCaselles,
             '${_bingoControllers.length}',
           ),
+          _resumFila('Caselles amb llibres', '$casellesAmbLlibres'),
           _resumFila(
             AppTexts.repteResumModeCompletat,
             _modeBingo == ModeCompletatRepte.linia
@@ -1413,17 +1556,45 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
         ];
       case TipusRepte.lecturesConcretes:
         return [
-          TextFormField(
-            controller: _llibresObjectiuController,
-            decoration: const InputDecoration(
-              labelText: AppTexts.repteLlibresObjectiu,
-              hintText: AppTexts.repteLlibresObjectiuHint,
-              border: OutlineInputBorder(),
-              prefixIcon: Icon(Icons.bookmarks_rounded),
+          OutlinedButton.icon(
+            onPressed: _seleccionarLlibresObjectiu,
+            icon: const Icon(Icons.bookmarks_rounded),
+            label: Text(
+              _llibresObjectiu.isEmpty
+                  ? 'Seleccionar llibres del catàleg'
+                  : '${_llibresObjectiu.length} llibre/s seleccionat/s',
             ),
           ),
           const SizedBox(height: 8),
-          _textAjuda(AppTexts.repteSeleccioCatalegPendent),
+          if (_llibresObjectiu.isNotEmpty)
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: _llibresObjectiu
+                  .map(
+                    (llibre) => Chip(
+                      label: Text(llibre.titol),
+                      onDeleted: () {
+                        setState(() => _llibresObjectiu.remove(llibre));
+                      },
+                    ),
+                  )
+                  .toList(),
+            )
+          else
+            TextFormField(
+              controller: _llibresObjectiuController,
+              decoration: const InputDecoration(
+                labelText: AppTexts.repteLlibresObjectiu,
+                hintText: AppTexts.repteLlibresObjectiuHint,
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.bookmarks_rounded),
+              ),
+            ),
+          const SizedBox(height: 8),
+          _textAjuda(
+            'Selecciona un o més llibres del catàleg. Odoo comptarà les lectures acceptades d’estos llibres.',
+          ),
           const SizedBox(height: 12),
           _textAjuda(_descripcioAutomaticaRepte),
           const SizedBox(height: 12),
@@ -1589,16 +1760,44 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
               crossAxisCount: 3,
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
-              childAspectRatio: 1.15,
+              childAspectRatio: 0.78,
             ),
             itemBuilder: (context, index) {
-              return TextFormField(
-                controller: _bingoControllers[index],
-                maxLines: 3,
-                textAlign: TextAlign.center,
-                decoration: InputDecoration(
-                  labelText: '${AppTexts.repteCasellaBingo} ${index + 1}',
-                  border: const OutlineInputBorder(),
+              final llibres = _bingoLlibres[index];
+              return DecoratedBox(
+                decoration: BoxDecoration(
+                  color: JocColors.card,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: JocColors.green.withValues(alpha: 0.22),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _bingoControllers[index],
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          decoration: InputDecoration(
+                            labelText:
+                                '${AppTexts.repteCasellaBingo} ${index + 1}',
+                            border: const OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      OutlinedButton.icon(
+                        onPressed: () => _seleccionarLlibresCasella(index),
+                        icon: const Icon(Icons.menu_book_rounded, size: 16),
+                        label: Text(
+                          llibres.isEmpty ? 'Llibres' : '${llibres.length}',
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               );
             },
@@ -1676,6 +1875,151 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
         text,
         style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
       ),
+    );
+  }
+}
+
+class _DialogSelectorLlibresCataleg extends StatefulWidget {
+  const _DialogSelectorLlibresCataleg({required this.seleccionInicial});
+
+  final List<LlibreCataleg> seleccionInicial;
+
+  @override
+  State<_DialogSelectorLlibresCataleg> createState() =>
+      _DialogSelectorLlibresCatalegState();
+}
+
+class _DialogSelectorLlibresCatalegState
+    extends State<_DialogSelectorLlibresCataleg> {
+  final _cercaController = TextEditingController();
+  List<LlibreCataleg> _cataleg = [];
+  late List<LlibreCataleg> _seleccionats;
+  bool _carregant = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _seleccionats = List<LlibreCataleg>.from(widget.seleccionInicial);
+    _carregarCataleg();
+  }
+
+  @override
+  void dispose() {
+    _cercaController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _carregarCataleg() async {
+    var cataleg = <LlibreCataleg>[];
+    try {
+      cataleg = await CatalegLlibresService.sincronitzarCatalegOdoo();
+    } catch (_) {
+      cataleg = await CatalegLlibresService.carregarCataleg();
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _cataleg = cataleg.where((llibre) => llibre.actiu).toList();
+      _carregant = false;
+    });
+  }
+
+  bool _estaSeleccionat(LlibreCataleg llibre) {
+    return _seleccionats.any((item) => item.id == llibre.id);
+  }
+
+  void _toggle(LlibreCataleg llibre) {
+    setState(() {
+      if (_estaSeleccionat(llibre)) {
+        _seleccionats.removeWhere((item) => item.id == llibre.id);
+      } else {
+        _seleccionats.add(llibre);
+      }
+    });
+  }
+
+  List<LlibreCataleg> get _filtrats {
+    final query = CatalegLlibresService.normalitzarText(_cercaController.text);
+    if (query.isEmpty) {
+      return _cataleg;
+    }
+
+    return _cataleg.where((llibre) {
+      final corpus = [
+        llibre.titol,
+        llibre.autor,
+        llibre.isbn,
+        llibre.editorial,
+        llibre.etiquetes.join(' '),
+      ].map(CatalegLlibresService.normalitzarText).join(' ');
+      return corpus.contains(query);
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Seleccionar llibres'),
+      content: SizedBox(
+        width: 520,
+        height: 520,
+        child: Column(
+          children: [
+            TextField(
+              controller: _cercaController,
+              decoration: const InputDecoration(
+                labelText: AppTexts.catalegBuscar,
+                hintText: AppTexts.catalegBuscarHint,
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.search_rounded),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: _carregant
+                  ? const Center(child: CircularProgressIndicator())
+                  : _filtrats.isEmpty
+                  ? const Center(child: Text(AppTexts.catalegSenseResultats))
+                  : ListView.builder(
+                      itemCount: _filtrats.length,
+                      itemBuilder: (context, index) {
+                        final llibre = _filtrats[index];
+                        final seleccionat = _estaSeleccionat(llibre);
+                        return CheckboxListTile(
+                          value: seleccionat,
+                          onChanged: (_) => _toggle(llibre),
+                          title: Text(llibre.titol),
+                          subtitle: Text(
+                            [
+                              if (llibre.autor.isNotEmpty) llibre.autor,
+                              if (llibre.isbn.isNotEmpty) llibre.isbn,
+                            ].join(' · '),
+                          ),
+                          secondary: Icon(
+                            seleccionat
+                                ? Icons.check_circle_rounded
+                                : Icons.menu_book_rounded,
+                            color: seleccionat ? JocColors.green : null,
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(AppTexts.cancelar),
+        ),
+        FilledButton.icon(
+          onPressed: () => Navigator.of(context).pop(_seleccionats),
+          icon: const Icon(Icons.check_rounded),
+          label: Text('Afegir (${_seleccionats.length})'),
+        ),
+      ],
     );
   }
 }

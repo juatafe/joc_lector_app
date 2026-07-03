@@ -205,8 +205,18 @@ class _ProfessorValidacionsPageState extends State<ProfessorValidacionsPage> {
       });
     });
 
+    final hiHaAcceptades = llibresActualitzats.any(
+      (llibre) => llibre.validacio == LlibreValidacio.validat,
+    );
+
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Revisió guardada en ${info.classe.nom}.')),
+      SnackBar(
+        content: Text(
+          hiHaAcceptades
+              ? 'Revisió guardada. Odoo pot avançar o completar reptes amb les lectures acceptades.'
+              : 'Revisió guardada en ${info.classe.nom}.',
+        ),
+      ),
     );
   }
 

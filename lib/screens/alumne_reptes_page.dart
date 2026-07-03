@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../i18n/app_texts.dart';
 import '../models/llibre.dart';
 import '../models/repte_lector.dart';
+import '../services/odoo_api_service.dart';
+import '../services/odoo_backend_config_service.dart';
 import '../services/reptes_storage_service.dart';
 
 class AlumneReptesPage extends StatefulWidget {
@@ -30,9 +32,25 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
   }
 
   Future<void> _carregarReptes() async {
-    final reptes = await ReptesStorageService.carregarReptesClasse(
-      widget.codiClasse,
-    );
+    var reptes = <RepteLector>[];
+    try {
+      final state = await OdooBackendConfigService.carregar();
+      if (state.alumneToken.isNotEmpty) {
+        reptes = await OdooApiService().carregarReptesAlumne(
+          token: state.alumneToken,
+          appUid: state.appUid,
+          codiClasse: widget.codiClasse,
+        );
+      }
+    } catch (_) {
+      reptes = const [];
+    }
+
+    if (reptes.isEmpty) {
+      reptes = await ReptesStorageService.carregarReptesClasse(
+        widget.codiClasse,
+      );
+    }
 
     if (!mounted) return;
 
@@ -43,6 +61,14 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
   }
 
   int _progres(RepteLector repte) {
+    if (repte.progres > 0) {
+      return repte.progres;
+    }
+
+    if (repte.tipus == TipusRepte.bingo && repte.bingoCaselles.isNotEmpty) {
+      return repte.bingoCaselles.where((casella) => casella.completada).length;
+    }
+
     final validats = widget.llibres
         .where((llibre) => llibre.validacio == LlibreValidacio.validat)
         .toList();
@@ -136,6 +162,7 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
         ? (actual / objectiu).clamp(0.0, 1.0)
         : 0.0;
     final completat = objectiu > 0 && actual >= objectiu;
+    final completatServidor = repte.completat || completat;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -170,7 +197,7 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
                     ],
                   ),
                 ),
-                if (completat)
+                if (completatServidor)
                   const Icon(
                     Icons.check_circle_rounded,
                     color: Color(0xFF2F7D4F),
@@ -191,14 +218,101 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              completat
+              completatServidor
                   ? '${AppTexts.completat} $actual/$objectiu ${TipusRepte.labelObjectiu(repte.tipus)}'
                   : '$actual/$objectiu ${TipusRepte.labelObjectiu(repte.tipus)}',
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
+            if (repte.punts > 0) ...[
+              const SizedBox(height: 8),
+              Text(
+                '${repte.punts} punts',
+                style: const TextStyle(
+                  color: Color(0xFF2F7D4F),
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+            if (repte.tipus == TipusRepte.bingo &&
+                repte.bingoCaselles.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _buildBingo(repte),
+            ],
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildBingo(RepteLector repte) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: repte.bingoCaselles.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
+        childAspectRatio: 0.95,
+      ),
+      itemBuilder: (context, index) {
+        final casella = repte.bingoCaselles[index];
+        final completada = casella.completada;
+        final llibres = casella.llibres
+            .map((llibre) => llibre.titol)
+            .where((titol) => titol.trim().isNotEmpty)
+            .join(', ');
+
+        return Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: completada
+                ? const Color(0xFFE3EFE5)
+                : const Color(0xFFFFFCF4),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: completada
+                  ? const Color(0xFF2F7D4F)
+                  : const Color(0xFFE1D8C5),
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                completada
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                color: completada
+                    ? const Color(0xFF2F7D4F)
+                    : const Color(0xFF9A8F7C),
+                size: 20,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                casella.titol,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (llibres.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  llibres,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 }
