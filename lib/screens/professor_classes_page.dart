@@ -21,6 +21,8 @@ class ProfessorClassesPage extends StatefulWidget {
 class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
   final List<ClasseLectora> _classes = [];
   bool _carregant = true;
+  static const _maxAlumnesPerClasse = 40;
+  static const _maxClassesPerProfessor = 10;
 
   static const _animals = [
     'Rabosa',
@@ -183,6 +185,13 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
   }
 
   Future<void> _crearClasse() async {
+    if (_classes.length >= _maxClassesPerProfessor) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(AppTexts.limitClassesProfessorMissatge)),
+      );
+      return;
+    }
+
     final nomController = TextEditingController();
     final cursController = TextEditingController();
     final alumnesController = TextEditingController(text: '26');
@@ -242,6 +251,15 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
                 }
 
                 if (totalAlumnes == null || totalAlumnes <= 0) {
+                  return;
+                }
+
+                if (totalAlumnes > _maxAlumnesPerClasse) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(AppTexts.limitAlumnesClasseMissatge),
+                    ),
+                  );
                   return;
                 }
 

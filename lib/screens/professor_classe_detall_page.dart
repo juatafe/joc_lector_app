@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../i18n/app_texts.dart';
 import '../models/classe_lectora.dart';
 import '../models/llibre.dart';
+import '../services/docent_auth_service.dart';
 import '../services/llibres_storage_service.dart';
 import '../theme/joc_colors.dart';
 import '../widgets/joc_action_card.dart';
@@ -27,6 +28,7 @@ class ProfessorClasseDetallPage extends StatefulWidget {
 
 class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
   bool _carregant = true;
+  bool _reenviantCredencials = false;
   int _totalLlibres = 0;
   int _pendents = 0;
   int _validats = 0;
@@ -88,6 +90,36 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
         content: Text('${AppTexts.classeCodiCopiat} ${widget.classe.codi}'),
       ),
     );
+  }
+
+  Future<void> _reenviarCredencials() async {
+    setState(() {
+      _reenviantCredencials = true;
+    });
+
+    try {
+      await const DocentAuthService().reenviarCredencialsClasse(
+        codiClasse: widget.classe.codi,
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(AppTexts.credencialsReenviades)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _reenviantCredencials = false;
+        });
+      }
+    }
   }
 
   void _obrirAlumnes() {
@@ -335,6 +367,19 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
                   title: AppTexts.classeCodisLectura,
                   subtitle: '${classe.alumnes.length} codis individuals',
                   onTap: _obrirAlumnes,
+                ),
+
+                JocActionCard(
+                  icon: _reenviantCredencials
+                      ? Icons.hourglass_top_rounded
+                      : Icons.mark_email_read_rounded,
+                  title: AppTexts.reenviarCredencials,
+                  subtitle: AppTexts.reenviarCredencialsSub,
+                  onTap: () {
+                    if (!_reenviantCredencials) {
+                      _reenviarCredencials();
+                    }
+                  },
                 ),
 
                 JocActionCard(

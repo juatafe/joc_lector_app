@@ -76,6 +76,13 @@ class ApiClient {
         message = decoded['message'] as String;
       }
 
+      if (decoded is Map && decoded['error'] is Map) {
+        final error = Map<String, dynamic>.from(decoded['error'] as Map);
+        if (error['message'] is String) {
+          message = error['message'] as String;
+        }
+      }
+
       throw ApiClientException(message, statusCode: response.statusCode);
     }
 

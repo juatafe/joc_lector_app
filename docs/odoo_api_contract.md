@@ -85,6 +85,12 @@ Entrada mínima:
 
 Comportament esperat del servidor:
 
+- Aplicar límits amb validacions també en `create` i `write`, no només en l'API:
+  màxim 40 alumnes actius per classe, 10 classes actives per professor i 150
+  professors actius per centre.
+- Si se supera un límit, retornar HTTP 409 amb un `error.code` estable, per
+  exemple `class_ratio_too_large`, `teacher_class_limit_reached` o
+  `centre_teacher_limit_reached`, i un missatge llegible.
 - Normalitzar `nom` i `curs_grup` en claus sense accents, majúscules i sense
   signes.
 - Tindre una restricció única transaccional per centre, nom normalitzat i grup
@@ -119,6 +125,30 @@ Resposta esperada:
       }
     ]
   },
+  "email_codis_enviat": true
+}
+```
+
+Per reenviar les credencials imprimibles del grup:
+
+`POST /joc_lector/api/professor/classe/credencials/reenviar`
+
+Entrada:
+
+```json
+{
+  "classe_id": "24",
+  "codi_classe": "A7K2QP"
+}
+```
+
+El professor s'ha d'autenticar amb el token docent. El servidor ha de comprovar
+que la classe pertany a eixe professor o que el professor té permisos sobre el
+centre. La resposta esperada és:
+
+```json
+{
+  "ok": true,
   "email_codis_enviat": true
 }
 ```

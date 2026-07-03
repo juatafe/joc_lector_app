@@ -352,13 +352,53 @@ class _DecoracioFons extends StatelessWidget {
 
     if (!context.mounted) return;
 
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => session == null
-            ? const DocentLoginPage()
-            : const ProfessorHomePage(),
-      ),
+    final desti = await showModalBottomSheet<_CompteDesti>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
+            children: [
+              ListTile(
+                leading: const Icon(Icons.menu_book_rounded),
+                title: const Text(AppTexts.entrarPassaport),
+                subtitle: const Text(AppTexts.entrarPassaportSub),
+                onTap: () => Navigator.of(context).pop(_CompteDesti.alumne),
+              ),
+              ListTile(
+                leading: const Icon(Icons.co_present_rounded),
+                title: Text(
+                  session == null
+                      ? AppTexts.docentLoginTitle
+                      : AppTexts.espaiDocentTitle,
+                ),
+                subtitle: Text(session?.email ?? AppTexts.docentLoginSubtitle),
+                onTap: () => Navigator.of(context).pop(_CompteDesti.docent),
+              ),
+              ListTile(
+                leading: const Icon(Icons.apartment_rounded),
+                title: const Text(AppTexts.administrarCentre),
+                subtitle: const Text(AppTexts.administrarCentreSub),
+                onTap: () => Navigator.of(context).pop(_CompteDesti.centre),
+              ),
+            ],
+          ),
+        );
+      },
     );
+
+    if (!context.mounted || desti == null) return;
+
+    final page = switch (desti) {
+      _CompteDesti.alumne => const AlumnePassaportEntryPage(),
+      _CompteDesti.docent =>
+        session == null ? const DocentLoginPage() : const ProfessorHomePage(),
+      _CompteDesti.centre => const CentreAccessPage(),
+    };
+
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
   }
 
   @override
@@ -416,6 +456,8 @@ class _DecoracioFons extends StatelessWidget {
     );
   }
 }
+
+enum _CompteDesti { alumne, docent, centre }
 
 class _Fulla extends StatelessWidget {
   const _Fulla({

@@ -103,6 +103,34 @@ class DocentAuthService {
     return AuthStorageService.eliminarSessio();
   }
 
+  Future<void> reenviarCredencialsClasse({
+    required String codiClasse,
+    String classeId = '',
+  }) async {
+    final codiNet = codiClasse.trim();
+    final classeIdNet = classeId.trim();
+
+    if (codiNet.isEmpty && classeIdNet.isEmpty) {
+      throw const ApiClientException('No s’ha pogut identificar la classe.');
+    }
+
+    final body = {
+      if (classeIdNet.isNotEmpty) 'classe_id': classeIdNet,
+      if (classeIdNet.isNotEmpty) 'class_id': classeIdNet,
+      if (codiNet.isNotEmpty) 'codi_classe': codiNet,
+      if (codiNet.isNotEmpty) 'codi_acces': codiNet,
+      if (codiNet.isNotEmpty) 'class_code': codiNet,
+    };
+
+    final data = await client.postJson(
+      '/joc_lector/api/professor/classe/credencials/reenviar',
+      body: body,
+      autenticat: true,
+    );
+
+    _ensureOk(data);
+  }
+
   void _validaEmail(String email) {
     if (email.isEmpty || !email.contains('@')) {
       throw const ApiClientException('Escriu un correu vàlid.');

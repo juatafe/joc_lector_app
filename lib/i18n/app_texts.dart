@@ -209,11 +209,25 @@ class AppTexts {
   static const estatToken = 'Estat del token';
   static const tokenActiu = 'Actiu';
   static const tokenNoDisponible = 'No disponible';
+  static const connexioServidorActiu = 'Servidor actiu';
+  static const connexioServidorNoComprovat = 'Servidor no comprovat';
+  static const connexioSessioActiva = 'Sessió iniciada';
+  static const connexioSenseAccio =
+      'L’app es connecta automàticament quan cal.';
 
   // Accions professor
   static const classesLectores = 'Classes lectores';
   static const classesLectoresSub =
       'Crea classes i reparteix codis individuals';
+  static const limitAlumnesClasseMissatge =
+      'Eixa ràtio és massa gran. L’app està limitada a un màxim de 40 alumnes per classe.';
+  static const limitClassesProfessorMissatge =
+      'L’app està limitada a un màxim de 10 classes per professor.';
+  static const reenviarCredencials = 'Reenviar credencials';
+  static const reenviarCredencialsSub =
+      'Torna a enviar al teu correu el PDF amb els codis del grup';
+  static const credencialsReenviades =
+      'Hem reenviat les credencials del grup al teu correu.';
 
   static const lectures = 'Lectures';
   static const lecturesRevisar = 'Lectures per revisar';
