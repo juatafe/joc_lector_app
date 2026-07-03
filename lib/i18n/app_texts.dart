@@ -20,6 +20,9 @@ class AppTexts {
   static const privacyTitle = 'Privacitat, protecció de dades i ús educatiu';
   static const privacyObrir = 'Privacitat i ús educatiu';
   static const privacyLlegir = 'Llegir privacitat i ús educatiu';
+  static const projecteTitle = 'Per què Joc Lector?';
+  static const projecteText =
+      'Joc Lector vol oferir una ferramenta en valencià per a ajudar l’alumnat de l’educació pública i de qualitat a construir un hàbit lector. A més de registrar lectures, ens ajuda a investigar quins llibres motiven més l’alumnat per poder triar millor les propostes lectores.';
 
   static const peuSelector = 'Junts fem créixer lectors!';
 

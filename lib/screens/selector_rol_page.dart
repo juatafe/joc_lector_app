@@ -44,7 +44,9 @@ class SelectorRolPage extends StatelessWidget {
                                   const _Capcalera(),
                                   const SizedBox(height: 28),
                                   const _IlustracioLectora(),
-                                  const SizedBox(height: 28),
+                                  const SizedBox(height: 18),
+                                  const _ProjecteInfo(),
+                                  const SizedBox(height: 22),
                                   _RoleButtons(),
                                   const SizedBox(height: 10),
                                   TextButton.icon(
@@ -74,6 +76,67 @@ class SelectorRolPage extends StatelessWidget {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _ProjecteInfo extends StatelessWidget {
+  const _ProjecteInfo();
+
+  static const _green = Color(0xFF2F7D4F);
+  static const _darkGreen = Color(0xFF123D2A);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _green.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: _green.withValues(alpha: 0.12),
+            ),
+            child: const Icon(
+              Icons.volunteer_activism_rounded,
+              color: _green,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  AppTexts.projecteTitle,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: _darkGreen,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  AppTexts.projecteText,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Colors.black87,
+                    height: 1.28,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
