@@ -12,6 +12,7 @@ import 'cataleg_llibres_page.dart';
 import 'estat_connexio_page.dart';
 import 'professor_classes_page.dart';
 import 'selector_rol_page.dart';
+import 'top_lectures_page.dart';
 
 class ProfessorHomePage extends StatefulWidget {
   const ProfessorHomePage({super.key});
@@ -126,7 +127,7 @@ class _ProfessorHomePageState extends State<ProfessorHomePage> {
   Future<void> _obrirTopLectures() async {
     await Navigator.of(
       context,
-    ).push(MaterialPageRoute(builder: (_) => const CatalegLlibresPage()));
+    ).push(MaterialPageRoute(builder: (_) => const TopLecturesPage()));
 
     _carregarResum();
   }

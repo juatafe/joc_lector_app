@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../models/classe_lectora.dart';
 import '../services/classes_storage_service.dart';
@@ -95,7 +96,6 @@ class _ProfessorAlumnesPageState extends State<ProfessorAlumnesPage> {
 <div class="etiqueta">
   <div class="classe">${_htmlEscape(_classe.nom)}</div>
   <div><strong>Usuari:</strong> ${_htmlEscape(alumne.usuariApp)}</div>
-  <div><strong>Àlies lector:</strong> ${_htmlEscape(alumne.etiqueta)}</div>
   <div><strong>Codi:</strong> ${_htmlEscape(alumne.codiAcces)}</div>
   <div class="ordre">#${_htmlEscape(ordre)}</div>
 </div>''';
@@ -308,9 +308,27 @@ class _CredencialAlumnePage extends StatelessWidget {
     ).showSnackBar(SnackBar(content: Text('Codi copiat: ${alumne.codiAcces}')));
   }
 
+  String _qrUrl() {
+    final base = Uri.base;
+    final path = base.path.trim().isEmpty ? '/lectures/app/' : base.path;
+
+    return base
+        .replace(
+          path: path,
+          queryParameters: {
+            'view': 'passaport',
+            'usuari': alumne.usuariApp,
+            'codi_classe': classe.codi,
+            'codi_alumne': alumne.codiAcces,
+          },
+        )
+        .toString();
+  }
+
   @override
   Widget build(BuildContext context) {
     final ordre = alumne.ordre.toString().padLeft(2, '0');
+    final qrUrl = _qrUrl();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F3E8),
@@ -319,12 +337,12 @@ class _CredencialAlumnePage extends StatelessWidget {
         backgroundColor: const Color(0xFFF7F3E8),
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Spacer(),
+              const SizedBox(height: 24),
               const Icon(
                 Icons.badge_rounded,
                 size: 84,
@@ -370,8 +388,6 @@ class _CredencialAlumnePage extends StatelessWidget {
                         style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(fontWeight: FontWeight.w800),
                       ),
-                      const SizedBox(height: 8),
-                      Text('Àlies lector: ${alumne.etiqueta}'),
                       const SizedBox(height: 22),
                       const Text('Codi'),
                       SelectableText(
@@ -383,6 +399,28 @@ class _CredencialAlumnePage extends StatelessWidget {
                               fontWeight: FontWeight.w900,
                             ),
                       ),
+                      const SizedBox(height: 22),
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFF2F7D4F)),
+                          ),
+                          child: QrImageView(
+                            data: qrUrl,
+                            version: QrVersions.auto,
+                            size: 148,
+                            backgroundColor: Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Escaneja per entrar directament al passaport.',
+                        textAlign: TextAlign.center,
+                      ),
                     ],
                   ),
                 ),
@@ -393,7 +431,7 @@ class _CredencialAlumnePage extends StatelessWidget {
                 icon: const Icon(Icons.copy_rounded),
                 label: const Text('Copiar codi'),
               ),
-              const Spacer(),
+              const SizedBox(height: 24),
             ],
           ),
         ),

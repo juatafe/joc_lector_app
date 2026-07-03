@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../i18n/app_texts.dart';
 import '../models/llibre.dart';
+import '../services/alumne_context_service.dart';
 import '../services/llibres_storage_service.dart';
+import '../services/odoo_backend_config_service.dart';
 import '../services/passaport_personal_storage_service.dart';
 import 'afegir_llibre_page.dart';
 import 'alumne_reptes_page.dart';
 import 'cataleg_llibres_page.dart';
 import 'detall_llibre_page.dart';
+import 'entrar_codi_page.dart';
 import 'ranking_alumne_page.dart';
 
 class PassaportPage extends StatefulWidget {
@@ -361,6 +364,46 @@ class _PassaportPageState extends State<PassaportPage> {
               : AppTexts.lecturesSincronitzades,
         ),
       ),
+    );
+  }
+
+  Future<void> _tancarSessioAlumne() async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text(AppTexts.tancarSessioAlumneTitle),
+          content: const Text(AppTexts.tancarSessioAlumneText),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(AppTexts.cancelar),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(AppTexts.tancarSessio),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmar != true) {
+      return;
+    }
+
+    await OdooBackendConfigService.netejarSessioAlumne();
+    await AlumneContextService.netejarContext();
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text(AppTexts.sessioAlumneTancada)));
+
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const EntrarCodiPage()),
+      (route) => false,
     );
   }
 
@@ -752,6 +795,13 @@ class _PassaportPageState extends State<PassaportPage> {
       appBar: AppBar(
         title: const Text(AppTexts.passaportTitle),
         backgroundColor: const Color(0xFFF7F3E8),
+        actions: [
+          IconButton(
+            onPressed: _tancarSessioAlumne,
+            icon: const Icon(Icons.logout_rounded),
+            tooltip: AppTexts.tancarSessio,
+          ),
+        ],
       ),
       body: SafeArea(
         child: Padding(

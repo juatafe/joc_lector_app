@@ -38,6 +38,7 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
   String _portadaBase64 = '';
 
   bool _guardant = false;
+  bool _seleccionantPortada = false;
 
   @override
   void initState() {
@@ -142,30 +143,59 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
   }
 
   Future<void> _seleccionarPortada() async {
-    final imatge = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 900,
-      imageQuality: 82,
-    );
-
-    if (imatge == null) {
-      return;
-    }
-
-    final bytes = await imatge.readAsBytes();
-
-    if (bytes.length > _maxPortadaBytes) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(AppTexts.catalegPortadaMassaGran)),
-      );
+    if (_seleccionantPortada) {
       return;
     }
 
     setState(() {
-      _portadaBase64 = base64Encode(bytes);
+      _seleccionantPortada = true;
     });
+
+    try {
+      final imatge = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 900,
+        imageQuality: 82,
+        requestFullMetadata: false,
+      );
+
+      if (imatge == null) {
+        return;
+      }
+
+      final bytes = await imatge.readAsBytes();
+
+      if (bytes.length > _maxPortadaBytes) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(AppTexts.catalegPortadaMassaGran)),
+        );
+        return;
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _portadaBase64 = base64Encode(bytes);
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(AppTexts.catalegPortadaCarregada)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(AppTexts.catalegPortadaError)),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _seleccionantPortada = false;
+        });
+      }
+    }
   }
 
   void _llevarPortada() {
@@ -435,6 +465,7 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
               const SizedBox(height: 4),
               _PortadaPicker(
                 portadaBase64: _portadaBase64,
+                seleccionant: _seleccionantPortada,
                 onSeleccionar: _seleccionarPortada,
                 onLlevar: _llevarPortada,
               ),
@@ -461,11 +492,13 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
 class _PortadaPicker extends StatelessWidget {
   const _PortadaPicker({
     required this.portadaBase64,
+    required this.seleccionant,
     required this.onSeleccionar,
     required this.onLlevar,
   });
 
   final String portadaBase64;
+  final bool seleccionant;
   final VoidCallback onSeleccionar;
   final VoidCallback onLlevar;
 
@@ -517,10 +550,18 @@ class _PortadaPicker extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   FilledButton.icon(
-                    onPressed: onSeleccionar,
-                    icon: const Icon(Icons.add_photo_alternate_rounded),
+                    onPressed: seleccionant ? null : onSeleccionar,
+                    icon: seleccionant
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.folder_open_rounded),
                     label: Text(
-                      tePortada
+                      seleccionant
+                          ? 'Obrint...'
+                          : tePortada
                           ? AppTexts.catalegCanviarPortada
                           : AppTexts.catalegAfegirPortada,
                     ),

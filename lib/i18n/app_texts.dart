@@ -5,8 +5,8 @@ class AppTexts {
   static const entrarPassaport = 'Entrar al meu passaport lector';
   static const entrarPassaportSub =
       'Accedeix amb l’usuari i el codi que et dona el professorat';
-  static const socAlumne = 'Soc alumne/a';
-  static const socProfessor = 'Soc professor/a';
+  static const socAlumne = 'Soc discent';
+  static const socProfessor = 'Soc docent';
   static const centreEducatiu = 'Centre educatiu';
   static const centreEducatiuSub =
       'Registra el centre o entra a l’administració del centre.';
@@ -91,6 +91,7 @@ class AppTexts {
   static const passaportArxivats = 'Arxivats:';
   static const passaportPagines = 'Pàgines validades:';
   static const passaportArxivat = 'Arxivat';
+  static const tancarSessio = 'Tancar sessió';
 
   // Botons passaport
   static const registrarLectura = 'Registrar lectura';
@@ -116,6 +117,10 @@ class AppTexts {
       'No s’ha pogut sincronitzar ara. Ho guardem en local.';
   static const laMeuaPosicio = 'La meua posició';
   static const veureReptes = 'Vore reptes';
+  static const tancarSessioAlumneTitle = 'Tancar sessió?';
+  static const tancarSessioAlumneText =
+      'Eixiràs d’este passaport en este dispositiu. Les lectures guardades es conserven.';
+  static const sessioAlumneTancada = 'Sessió del passaport tancada.';
   static const entrarAmbCodiClasse = 'Entrar amb codi de classe';
   static const connectarAmbCodiCentre = 'Connectar amb codi del centre';
   static const canviarClasseConnectarAltreCodi =
@@ -274,6 +279,10 @@ class AppTexts {
 
   static const topLectures = 'Top lectures';
   static const topLecturesSub = 'Llibres més llegits i més valorats';
+  static const topLecturesLlibres = 'Llibres amb lectures';
+  static const topLecturesLectures = 'Lectures revisades';
+  static const topLecturesBuit =
+      'Encara no hi ha lectures revisades per construir el top.';
 
   // Professor classes
   static const classesTitle = 'Classes lectores';
@@ -583,9 +592,12 @@ class AppTexts {
   static const catalegEtiquetesHint = 'Exemple: còmic, misteri, valencià';
   static const catalegSinopsiLabel = 'Sinopsi';
   static const catalegPortadaLabel = 'Caràtula';
-  static const catalegAfegirPortada = 'Afegir caràtula';
-  static const catalegCanviarPortada = 'Canviar caràtula';
+  static const catalegAfegirPortada = 'Buscar imatge al dispositiu';
+  static const catalegCanviarPortada = 'Canviar imatge';
   static const catalegLlevarPortada = 'Llevar caràtula';
+  static const catalegPortadaCarregada = 'Caràtula carregada.';
+  static const catalegPortadaError =
+      'No s’ha pogut obrir el selector d’imatges del dispositiu.';
   static const catalegPortadaMassaGran =
       'La caràtula és massa gran. Usa una imatge de menys de 700 KB.';
   static const catalegPortadaPendentServidor =
@@ -829,6 +841,6 @@ class AppTexts {
   static const configuracioAvancadaPendent = 'Configuració avançada pendent';
   static const completat = 'Completat!';
   static const pendent = 'Pendent';
-  static const cancelar = 'Cancelar';
+  static const cancelar = 'Cancel·lar';
   static const guardar = 'Guardar';
 }
