@@ -23,6 +23,19 @@ class AppTexts {
   static const projecteTitle = 'Per què Joc Lector?';
   static const projecteText =
       'Joc Lector vol oferir una ferramenta en valencià per a ajudar l’alumnat de l’educació pública i de qualitat a construir un hàbit lector. A més de registrar lectures, ens ajuda a investigar quins llibres motiven més l’alumnat per poder triar millor les propostes lectores.';
+  static const projecteManifestButton = 'Estimem l’escola pública';
+  static const escolaPublicaTitle = 'Estimem l’escola pública';
+  static const escolaPublicaSubtitle = 'I per això la fem caminar';
+  static const escolaPublicaParagraphs = [
+    'Hem preparat una primera versió online de l’app perquè els centres la puguen provar. El primer pas és entrar i donar d’alta el centre amb el correu edu.gva.es.',
+    'També hem triat este coloret perquè, amb el problema que tenim a la xarxa pública, calia deixar clar d’on venim i per qui treballem.',
+    'Esta app l’he feta de manera desinteressada durant juliol, amb la idea de demostrar que l’escola pública està viva, activa i treballant pel seu alumnat, encara que siga en ple estiu i amb la calor fent-nos la cobra.',
+    'Ara cal que els centres entren i es registren. Cada centre haurà de tindre una persona responsable TIC de l’app, que controlarà quin professorat demana accés. Després, cada docent gestionarà el seu propi alumnat i li donarà la seua credencial d’accés.',
+    'L’app s’ha dissenyat seguint el procediment necessari per a complir la normativa de protecció de dades i fer possible que l’alumnat treballe amb ella amb seguretat. Les ressenyes estaran sempre controlades pel professorat, que decidirà si es publiquen o no, i sempre seran anònimes.',
+    'L’alumnat podrà acumular punts lectors al seu passaport i completar reptes. De moment s’han pensat idees com bingos lectors, gimcanes i altres activitats, però qualsevol aportació serà benvinguda.',
+    'No hi ha anuncis. La idea és portar-la més endavant a Android i iPhone, però ara mateix estarà disponible només online.',
+  ];
+  static const escolaPublicaFinal = 'Junts fem escola pública.';
 
   static const peuSelector = 'Junts fem créixer lectors!';
 

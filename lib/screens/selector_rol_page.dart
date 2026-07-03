@@ -6,6 +6,7 @@ import '../widgets/role_card.dart';
 import 'alumne_passaport_entry_page.dart';
 import 'centre_access_page.dart';
 import 'docent_login_page.dart';
+import 'escola_publica_page.dart';
 import 'privacy_policy_page.dart';
 import 'professor_home_page.dart';
 
@@ -131,6 +132,23 @@ class _ProjecteInfo extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: Colors.black87,
                     height: 1.28,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const EscolaPublicaPage(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.campaign_rounded),
+                  label: const Text(AppTexts.projecteManifestButton),
+                  style: TextButton.styleFrom(
+                    foregroundColor: _green,
+                    padding: EdgeInsets.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
               ],
