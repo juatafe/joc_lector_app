@@ -64,6 +64,65 @@ Resposta:
 `passaportHistoric` és el passaport personal recuperable, sense donar al
 professor nou visibilitat de tot l'històric.
 
+## Creació de classes i codis
+
+Quan el professorat cree una classe, el servidor ha de ser la font de veritat
+per evitar duplicats encara que dos clients creen alhora.
+
+`POST /joc_lector/api/docent/classes`
+
+Entrada mínima:
+
+```json
+{
+  "token_docent": "token_docent",
+  "centre_id": "3",
+  "nom": "Club lector 2nFPB",
+  "curs_grup": "2FPB Informàtica",
+  "nombre_alumnes": 10
+}
+```
+
+Comportament esperat del servidor:
+
+- Normalitzar `nom` i `curs_grup` en claus sense accents, majúscules i sense
+  signes.
+- Tindre una restricció única transaccional per centre, nom normalitzat i grup
+  normalitzat, o equivalent.
+- Si ja existeix una classe amb el mateix nom i grup, generar una denominació
+  alternativa basada en el nom, per exemple `Club lector 2nFPB CLU7K`, i tornar
+  eixe nom real a l'app.
+- Generar `codi_classe` i `codi_acces` d'alumnat al servidor, comprovant
+  unicitat amb índexs únics.
+- Crear els alumnes amb identificadors pseudònims (`id01`, `id02`, etc.) i codis
+  individuals.
+- Enviar al correu del professorat un document imprimible amb etiquetes
+  retallables de 60 x 20 mm, una per alumne, amb usuari i codi d'accés.
+
+Resposta esperada:
+
+```json
+{
+  "classe": {
+    "nom": "Club lector 2nFPB CLU7K",
+    "curs": "2FPB Informàtica",
+    "codi": "A7K2QP",
+    "centreId": "3",
+    "docentId": "12",
+    "alumnes": [
+      {
+        "ordre": 1,
+        "idLlista": "id01",
+        "animal": "Oroneta",
+        "codiAcces": "ORONETA-01-RQ",
+        "actiu": true
+      }
+    ]
+  },
+  "email_codis_enviat": true
+}
+```
+
 ## Sincronització alumne
 
 `POST /joc_lector/api/sync/lectures`

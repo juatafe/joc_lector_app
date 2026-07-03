@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../i18n/app_texts.dart';
 
@@ -47,11 +48,7 @@ class PrivacyPolicyPage extends StatelessWidget {
               content:
                   'Les dades utilitzades per a estadístiques o investigació seran tractades de forma agregada, anonimitzada o pseudonimitzada sempre que siga possible, evitant la identificació directa de l’alumnat.',
             ),
-            _PrivacySection(
-              title: 'Com demanar l’esborrat de dades',
-              content:
-                  'Les persones usuàries poden sol·licitar informació sobre les seues dades, demanar-ne la correcció o sol·licitar-ne la supressió escrivint a juatafe@upv.es.',
-            ),
+            _PrivacyContactSection(),
             _PrivacySection(
               title: 'Contacte',
               content:
@@ -59,6 +56,49 @@ class PrivacyPolicyPage extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PrivacyContactSection extends StatelessWidget {
+  const _PrivacyContactSection();
+
+  Future<void> _obrirCorreu() async {
+    final uri = Uri(
+      scheme: 'mailto',
+      path: 'juatafe@upv.es',
+      queryParameters: const {'subject': 'Joc Lector - dades personals'},
+    );
+
+    await launchUrl(uri);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        title: const Text(
+          'Com demanar l’esborrat de dades',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        children: [
+          Text(
+            'Les persones usuàries poden sol·licitar informació sobre les seues dades, demanar-ne la correcció o sol·licitar-ne la supressió.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _obrirCorreu,
+              icon: const Icon(Icons.mail_outline_rounded),
+              label: const Text('Escriure ací'),
+            ),
+          ),
+        ],
       ),
     );
   }

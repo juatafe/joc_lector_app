@@ -11,6 +11,7 @@ import '../services/reptes_storage_service.dart';
 import '../widgets/joc_action_card.dart';
 import '../widgets/joc_header.dart';
 import '../widgets/joc_page.dart';
+import 'cataleg_llibres_page.dart';
 import 'estat_connexio_page.dart';
 import 'notificacions_page.dart';
 import 'professor_classes_page.dart';
@@ -88,6 +89,14 @@ class _ProfessorHomePageState extends State<ProfessorHomePage> {
     await Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => const ProfessorValidacionsPage()));
+
+    _carregarResum();
+  }
+
+  Future<void> _obrirCataleg() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const CatalegLlibresPage()));
 
     _carregarResum();
   }
@@ -303,13 +312,19 @@ class _ProfessorHomePageState extends State<ProfessorHomePage> {
                       ),
                       JocActionCard(
                         icon: Icons.fact_check_rounded,
-                        title: AppTexts.lecturesRevisar,
+                        title: AppTexts.lectures,
                         subtitle: _lecturesPerRevisar == 0
-                            ? 'No tens evidències pendents'
-                            : 'Tens $_lecturesPerRevisar lectura/es pendents',
+                            ? AppTexts.lecturesSensePendents
+                            : '${AppTexts.lecturesAmbPendents} $_lecturesPerRevisar',
                         badge: _lecturesPerRevisar,
                         danger: _lecturesPerRevisar > 0,
                         onTap: _obrirLecturesPerRevisar,
+                      ),
+                      JocActionCard(
+                        icon: Icons.library_books_rounded,
+                        title: AppTexts.catalegTitle,
+                        subtitle: AppTexts.catalegDocentSub,
+                        onTap: _obrirCataleg,
                       ),
                       JocActionCard(
                         icon: Icons.emoji_events_rounded,

@@ -89,6 +89,17 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
     return code;
   }
 
+  String _generarCodiClasseUnic() {
+    final existents = _classes.map((classe) => classe.codi).toSet();
+    var codi = _generarCodiClasse();
+
+    while (existents.contains(codi)) {
+      codi = _generarCodiClasse();
+    }
+
+    return codi;
+  }
+
   String _netejaCodi(String text) {
     const accents = {
       'À': 'A',
@@ -118,6 +129,34 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
     final random = Random();
 
     return List.generate(2, (_) => chars[random.nextInt(chars.length)]).join();
+  }
+
+  String _nomClasseUnic({required String nom, required String curs}) {
+    final nomNet = nom.trim();
+    final cursNet = curs.trim();
+    final clauNova = '${_netejaCodi(nomNet)}|${_netejaCodi(cursNet)}';
+    final existeix = _classes.any((classe) {
+      final clauClasse =
+          '${_netejaCodi(classe.nom)}|${_netejaCodi(classe.curs)}';
+
+      return clauClasse == clauNova;
+    });
+
+    if (!existeix) {
+      return nomNet;
+    }
+
+    final base = _netejaCodi(nomNet).padRight(3, 'X').substring(0, 3);
+    var candidat = '$nomNet $base${_sufixAleatori()}';
+    final nomsExistents = _classes
+        .map((classe) => _netejaCodi(classe.nom))
+        .toSet();
+
+    while (nomsExistents.contains(_netejaCodi(candidat))) {
+      candidat = '$nomNet $base${_sufixAleatori()}';
+    }
+
+    return candidat;
   }
 
   List<AlumneClasse> _generarAlumnesClasse(int total) {
@@ -208,9 +247,9 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
 
                 Navigator.of(context).pop(
                   ClasseLectora(
-                    nom: nom,
+                    nom: _nomClasseUnic(nom: nom, curs: curs),
                     curs: curs,
-                    codi: _generarCodiClasse(),
+                    codi: _generarCodiClasseUnic(),
                     dataCreacio: DateTime.now().toIso8601String(),
                     alumnes: _generarAlumnesClasse(totalAlumnes),
                   ),

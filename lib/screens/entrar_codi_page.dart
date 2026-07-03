@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../i18n/app_texts.dart';
 import '../models/odoo_sync.dart';
@@ -391,11 +392,16 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(12),
-                  child: Text(
-                    AppTexts.privacyAlumnatResum,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                  child: const _PrivacyAlumnatText(),
                 ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                AppTexts.importarPassaportDespresInfo,
+                textAlign: TextAlign.center,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: Colors.black54),
               ),
               const SizedBox(height: 32),
               TextField(
@@ -461,6 +467,57 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+Future<void> _obrirCorreuPrivacitat() async {
+  final uri = Uri(
+    scheme: 'mailto',
+    path: 'juatafe@upv.es',
+    queryParameters: const {'subject': 'Joc Lector - dades personals'},
+  );
+
+  await launchUrl(uri);
+}
+
+class _PrivacyAlumnatText extends StatelessWidget {
+  const _PrivacyAlumnatText();
+
+  @override
+  Widget build(BuildContext context) {
+    const text = AppTexts.privacyAlumnatResum;
+    const link = 'escriure ací';
+    final parts = text.split(link);
+    final style = Theme.of(context).textTheme.bodySmall;
+
+    if (parts.length != 2) {
+      return Text(text, style: style);
+    }
+
+    return Text.rich(
+      TextSpan(
+        style: style,
+        children: [
+          TextSpan(text: parts.first),
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: InkWell(
+              onTap: _obrirCorreuPrivacitat,
+              child: Text(
+                link,
+                style: style?.copyWith(
+                  color: const Color(0xFF2F7D4F),
+                  fontWeight: FontWeight.w700,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
+          ),
+          TextSpan(text: parts.last),
+        ],
       ),
     );
   }

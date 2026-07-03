@@ -36,7 +36,9 @@ class AppTexts {
       'No trobe este codi de lectura. Revisa’l i torna-ho a provar.';
   static const codiLecturaBuit = 'Escriu el codi de lectura.';
   static const privacyAlumnatResum =
-      'Joc Lector guarda les teues lectures, ressenyes i valoracions per a crear el teu passaport lector i perquè el professorat puga revisar el teu progrés. No es mostrarà el teu nom complet públicament. Les dades que s’usen per a estadístiques o investigació es tractaran de forma anònima o agregada sempre que siga possible. Si vols que revisem o esborrem les teues dades, pots demanar-ho al teu professor/a o escriure a juatafe@upv.es.';
+      'Joc Lector guarda les teues lectures, ressenyes i valoracions per a crear el teu passaport lector i perquè el professorat puga revisar el teu progrés. No es mostrarà el teu nom complet públicament. Les dades que s’usen per a estadístiques o investigació es tractaran de forma anònima o agregada sempre que siga possible. Si vols que revisem o esborrem les teues dades, pots demanar-ho al teu professor/a o escriure ací.';
+  static const importarPassaportDespresInfo =
+      'Si tens un codi d’importació anterior, podràs recuperar el teu passaport més tard des del menú del passaport lector.';
   static const privacyPrimeraVinculacioInfo =
       'Per a vincular el teu codi amb el centre, cal que acceptes la informació de privacitat i ús educatiu.';
   static const passaportTitle = 'El meu passaport lector';
@@ -213,8 +215,12 @@ class AppTexts {
   static const classesLectoresSub =
       'Crea classes i reparteix codis individuals';
 
+  static const lectures = 'Lectures';
   static const lecturesRevisar = 'Lectures per revisar';
-  static const lecturesRevisarSub = 'Consulta les evidències pendents';
+  static const lecturesRevisarSub = 'Consulta lectures revisades i pendents';
+  static const lecturesSensePendents = 'Consulta les lectures revisades';
+  static const lecturesAmbPendents = 'Consulta lectures revisades i pendents:';
+  static const catalegDocentSub = 'Consulta el catàleg i afegix llibres nous';
 
   static const reptesLectors = 'Reptes lectors';
   static const reptesLectorsSub = 'Proposa objectius de lectura';

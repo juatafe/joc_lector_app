@@ -4,47 +4,122 @@ import 'package:flutter/services.dart';
 import '../models/classe_lectora.dart';
 
 class ProfessorAlumnesPage extends StatelessWidget {
-  const ProfessorAlumnesPage({
-    super.key,
-    required this.classe,
-  });
+  const ProfessorAlumnesPage({super.key, required this.classe});
 
   final ClasseLectora classe;
 
-  Future<void> _copiarCodi(
-    BuildContext context,
-    AlumneClasse alumne,
-  ) async {
-    await Clipboard.setData(
-      ClipboardData(text: alumne.codiAcces),
-    );
+  Future<void> _copiarCodi(BuildContext context, AlumneClasse alumne) async {
+    await Clipboard.setData(ClipboardData(text: alumne.codiAcces));
 
     if (!context.mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Codi copiat: ${alumne.codiAcces}'),
-      ),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Codi copiat: ${alumne.codiAcces}')));
   }
 
   Future<void> _copiarTots(BuildContext context) async {
-    final text = classe.alumnes.map((alumne) {
-      final ordre = alumne.ordre.toString().padLeft(2, '0');
+    final text = classe.alumnes
+        .map((alumne) {
+          final ordre = alumne.ordre.toString().padLeft(2, '0');
 
-      return '$ordre · ${alumne.idLlista} · ${alumne.etiqueta} · ${alumne.codiAcces}';
-    }).join('\n');
+          return '$ordre · ${alumne.idLlista} · ${alumne.etiqueta} · ${alumne.codiAcces}';
+        })
+        .join('\n');
 
-    await Clipboard.setData(
-      ClipboardData(text: text),
-    );
+    await Clipboard.setData(ClipboardData(text: text));
+
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Llistat de codis copiat.')));
+  }
+
+  String _htmlEscape(String value) {
+    return value
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+  }
+
+  Future<void> _copiarEtiquetes(BuildContext context) async {
+    final etiquetes = classe.alumnes
+        .map((alumne) {
+          final ordre = alumne.ordre.toString().padLeft(2, '0');
+
+          return '''
+<div class="etiqueta">
+  <div class="classe">${_htmlEscape(classe.nom)}</div>
+  <div><strong>Usuari:</strong> ${_htmlEscape(alumne.idLlista)} · ${_htmlEscape(alumne.etiqueta)}</div>
+  <div><strong>Codi:</strong> ${_htmlEscape(alumne.codiAcces)}</div>
+  <div class="ordre">#${_htmlEscape(ordre)}</div>
+</div>''';
+        })
+        .join('\n');
+
+    final html =
+        '''
+<!doctype html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8">
+  <style>
+    @page { margin: 8mm; }
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      color: #123D2A;
+    }
+    .full {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2mm;
+    }
+    .etiqueta {
+      box-sizing: border-box;
+      width: 60mm;
+      height: 20mm;
+      border: 0.25mm dashed #2F7D4F;
+      border-radius: 1.5mm;
+      padding: 2mm 2.5mm;
+      overflow: hidden;
+      font-size: 8.5pt;
+      line-height: 1.2;
+      break-inside: avoid;
+      position: relative;
+    }
+    .classe {
+      font-weight: 700;
+      font-size: 9pt;
+      margin-bottom: 1mm;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ordre {
+      position: absolute;
+      right: 2mm;
+      bottom: 1.5mm;
+      font-size: 7pt;
+      color: #6B756E;
+    }
+  </style>
+</head>
+<body>
+  <div class="full">
+$etiquetes
+  </div>
+</body>
+</html>''';
+
+    await Clipboard.setData(ClipboardData(text: html));
 
     if (!context.mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Llistat de codis copiat. Ara ja pots fer de repartidor oficial.'),
-      ),
+      const SnackBar(content: Text('Etiquetes 60x20 copiades en HTML.')),
     );
   }
 
@@ -58,6 +133,11 @@ class ProfessorAlumnesPage extends StatelessWidget {
         title: const Text('Codis de l\'alumnat'),
         backgroundColor: const Color(0xFFF7F3E8),
         actions: [
+          IconButton(
+            onPressed: alumnes.isEmpty ? null : () => _copiarEtiquetes(context),
+            icon: const Icon(Icons.sell_rounded),
+            tooltip: 'Copiar etiquetes 60x20',
+          ),
           IconButton(
             onPressed: alumnes.isEmpty ? null : () => _copiarTots(context),
             icon: const Icon(Icons.copy_all_rounded),
@@ -81,8 +161,8 @@ class ProfessorAlumnesPage extends StatelessWidget {
                 classe.nom,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -121,7 +201,9 @@ class ProfessorAlumnesPage extends StatelessWidget {
                                 foregroundColor: Colors.white,
                                 child: Text(ordre),
                               ),
-                              title: Text('${alumne.idLlista} · ${alumne.etiqueta}'),
+                              title: Text(
+                                '${alumne.idLlista} · ${alumne.etiqueta}',
+                              ),
                               subtitle: Text(
                                 alumne.codiAcces,
                                 style: const TextStyle(
