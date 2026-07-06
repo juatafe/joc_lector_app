@@ -7,6 +7,7 @@ class CentreLector {
     this.emailDomini = '',
     this.actiu = true,
     this.ranquingPublicActiu = false,
+    this.notifyTeacherAccessRequestEmail = true,
     this.dataCreacio = '',
   });
 
@@ -17,6 +18,7 @@ class CentreLector {
   final String emailDomini;
   final bool actiu;
   final bool ranquingPublicActiu;
+  final bool notifyTeacherAccessRequestEmail;
   final String dataCreacio;
 
   CentreLector copyWith({
@@ -27,6 +29,7 @@ class CentreLector {
     String? emailDomini,
     bool? actiu,
     bool? ranquingPublicActiu,
+    bool? notifyTeacherAccessRequestEmail,
     String? dataCreacio,
   }) {
     return CentreLector(
@@ -37,6 +40,7 @@ class CentreLector {
       emailDomini: emailDomini ?? this.emailDomini,
       actiu: actiu ?? this.actiu,
       ranquingPublicActiu: ranquingPublicActiu ?? this.ranquingPublicActiu,
+      notifyTeacherAccessRequestEmail: notifyTeacherAccessRequestEmail ?? this.notifyTeacherAccessRequestEmail,
       dataCreacio: dataCreacio ?? this.dataCreacio,
     );
   }
@@ -50,6 +54,7 @@ class CentreLector {
       'emailDomini': emailDomini,
       'actiu': actiu,
       'ranquingPublicActiu': ranquingPublicActiu,
+      'notifyTeacherAccessRequestEmail': notifyTeacherAccessRequestEmail,
       'dataCreacio': dataCreacio,
     };
   }
@@ -73,6 +78,10 @@ class CentreLector {
           json['publicRankingEnabled'] as bool? ??
           json['ranking_public'] as bool? ??
           false,
+      notifyTeacherAccessRequestEmail:
+          json['notifyTeacherAccessRequestEmail'] as bool? ??
+          json['notify_teacher_access_request_email'] as bool? ??
+          true,
       dataCreacio: _readString(json['dataCreacio'] ?? json['createdAt']),
     );
   }

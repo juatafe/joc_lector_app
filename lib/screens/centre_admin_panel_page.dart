@@ -19,6 +19,7 @@ class _CentreAdminPanelPageState extends State<CentreAdminPanelPage> {
 
   bool _carregant = true;
   bool _rankingPublicActiu = false;
+  bool _notifyTeacherAccessRequestEmail = true;
   bool _guardantConfiguracio = false;
   String _token = '';
   String _centreNom = '';
@@ -123,6 +124,11 @@ class _CentreAdminPanelPageState extends State<CentreAdminPanelPage> {
             dadesCentre['ranking_public'] ??
             dadesCentre['ranquingPublicActiu'] ??
             _rankingPublicActiu,
+      );
+      _notifyTeacherAccessRequestEmail = _readBool(
+        dadesCentre['notifyTeacherAccessRequestEmail'] ??
+            dadesCentre['notify_teacher_access_request_email'] ??
+            _notifyTeacherAccessRequestEmail,
       );
       _solicituds = solicituds;
       _professorat = professorat;
@@ -272,6 +278,69 @@ class _CentreAdminPanelPageState extends State<CentreAdminPanelPage> {
 
       setState(() {
         _rankingPublicActiu = anterior;
+        _guardantConfiguracio = false;
+        _estatConfiguracio = AppTexts.centreAdminConfiguracioError;
+      });
+    }
+  }
+
+  Future<void> _canviarNotifyTeacherAccessRequestEmail(bool value) async {
+    if (_guardantConfiguracio) {
+      return;
+    }
+
+    final anterior = _notifyTeacherAccessRequestEmail;
+
+    setState(() {
+      _notifyTeacherAccessRequestEmail = value;
+      _guardantConfiguracio = true;
+      _estatConfiguracio = AppTexts.centreAdminGuardant;
+    });
+
+    try {
+      final data = await _service.configurarCentreAdmin(
+        tokenAdmin: _token,
+        rankingPublicActiu: _rankingPublicActiu,
+        notifyTeacherAccessRequestEmail: value,
+      );
+
+      final ok = _respostaOk(data);
+
+      if (!mounted) return;
+
+      if (!ok) {
+        final missatge = _messageBackend(data);
+        setState(() {
+          _notifyTeacherAccessRequestEmail = anterior;
+          _guardantConfiguracio = false;
+          _estatConfiguracio = missatge.isEmpty
+              ? AppTexts.centreAdminConfiguracioError
+              : missatge;
+        });
+        return;
+      }
+
+      setState(() {
+        _guardantConfiguracio = false;
+        _estatConfiguracio = AppTexts.centreAdminConfiguracioActualitzada;
+      });
+    } on ApiClientException catch (error) {
+      if (!mounted) return;
+
+      final missatge = error.message.trim();
+
+      setState(() {
+        _notifyTeacherAccessRequestEmail = anterior;
+        _guardantConfiguracio = false;
+        _estatConfiguracio = missatge.isEmpty
+            ? AppTexts.centreAdminConfiguracioError
+            : missatge;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _notifyTeacherAccessRequestEmail = anterior;
         _guardantConfiguracio = false;
         _estatConfiguracio = AppTexts.centreAdminConfiguracioError;
       });
@@ -650,6 +719,19 @@ class _CentreAdminPanelPageState extends State<CentreAdminPanelPage> {
                         onChanged: _guardantConfiguracio
                             ? null
                             : _canviarRankingPublic,
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(
+                          AppTexts.centreNotifyTeacherAccessRequest,
+                        ),
+                        subtitle: const Text(
+                          AppTexts.centreNotifyTeacherAccessRequestSub,
+                        ),
+                        value: _notifyTeacherAccessRequestEmail,
+                        onChanged: _guardantConfiguracio
+                            ? null
+                            : _canviarNotifyTeacherAccessRequestEmail,
                       ),
                       if (_estatConfiguracio.isNotEmpty)
                         Text(

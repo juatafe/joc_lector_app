@@ -555,22 +555,30 @@ class InstitucionalOdooService {
   Future<Map<String, dynamic>> configurarCentreAdmin({
     required String tokenAdmin,
     required bool rankingPublicActiu,
+    bool? notifyTeacherAccessRequestEmail,
   }) {
+    final body = <String, dynamic>{
+      ..._tokenAdminBody(tokenAdmin),
+      'ranking_public_actiu': rankingPublicActiu,
+      'ranking_public': rankingPublicActiu,
+      'ranquing_public_actiu': rankingPublicActiu,
+      'ranquing_public': rankingPublicActiu,
+      'rankingPublicActiu': rankingPublicActiu,
+      'ranquingPublicActiu': rankingPublicActiu,
+      'public_ranking_enabled': rankingPublicActiu,
+      'publicRankingEnabled': rankingPublicActiu,
+    };
+    if (notifyTeacherAccessRequestEmail != null) {
+      body['notify_teacher_access_request_email'] =
+          notifyTeacherAccessRequestEmail;
+      body['notifyTeacherAccessRequestEmail'] =
+          notifyTeacherAccessRequestEmail;
+    }
     return _request(
       method: 'POST',
       path: '/joc_lector/api/centre/admin/configuracio',
       token: tokenAdmin,
-      body: {
-        ..._tokenAdminBody(tokenAdmin),
-        'ranking_public_actiu': rankingPublicActiu,
-        'ranking_public': rankingPublicActiu,
-        'ranquing_public_actiu': rankingPublicActiu,
-        'ranquing_public': rankingPublicActiu,
-        'rankingPublicActiu': rankingPublicActiu,
-        'ranquingPublicActiu': rankingPublicActiu,
-        'public_ranking_enabled': rankingPublicActiu,
-        'publicRankingEnabled': rankingPublicActiu,
-      },
+      body: body,
     );
   }
 

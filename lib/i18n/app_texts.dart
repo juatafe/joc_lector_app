@@ -329,6 +329,10 @@ class AppTexts {
   static const centreRanquingPublicSub =
       'Només mostrarà dades agregades del centre, sense noms d’alumnes.';
   static const centreGuardar = 'Guardar configuració del centre';
+  static const centreNotifyTeacherAccessRequest =
+      'Enviar correu d\'avís al TIC per sol·licituds d\'accés';
+  static const centreNotifyTeacherAccessRequestSub =
+      'Les sol·licituds continuaran apareixent en el panell de gestió encara que desactives este avís.';
   static const centreGuardarAjuda =
       'Este botó només guarda la configuració del centre (per exemple, el rànquing públic). No crea classes ni afegix professorat.';
   static const centreGuardat = 'Centre guardat correctament.';
