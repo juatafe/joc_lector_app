@@ -23,8 +23,10 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
   final _paginesController = TextEditingController();
 
   List<LlibreCataleg> _resultats = [];
+  List<LlibreCataleg> _resultatsExterns = [];
   bool _mostrarManual = false;
   bool _carregant = false;
+  bool _cercantExtern = false;
 
   @override
   void dispose() {
@@ -41,6 +43,7 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
     if (text.trim().isEmpty) {
       setState(() {
         _resultats = [];
+        _resultatsExterns = [];
       });
       return;
     }
@@ -53,6 +56,34 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
 
     setState(() {
       _resultats = resultats;
+    });
+
+    _cercarExtern(text);
+  }
+
+  Future<void> _cercarExtern(String text) async {
+    if (text.trim().length < 2) {
+      if (mounted) {
+        setState(() {
+          _resultatsExterns = [];
+          _cercantExtern = false;
+        });
+      }
+      return;
+    }
+
+    if (mounted) {
+      setState(() {
+        _cercantExtern = true;
+      });
+    }
+
+    final resultats = await CatalegLlibresService.buscarExtern(text);
+
+    if (!mounted) return;
+    setState(() {
+      _resultatsExterns = resultats;
+      _cercantExtern = false;
     });
   }
 
@@ -67,6 +98,28 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
         editorial: llibreCataleg.editorial,
         portadaUrl: llibreCataleg.portadaUrl,
         portadaLocalPath: llibreCataleg.portadaLocalPath,
+      ),
+    );
+  }
+
+  Future<void> _seleccionarExtern(LlibreCataleg extern) async {
+    final existent = await CatalegLlibresService.buscarPerIsbn(extern.isbn);
+    final llibre = existent ?? extern;
+    await CatalegLlibresService.afegirLlibre(
+      llibre.copyWith(pendentRevisio: true),
+    );
+
+    if (!mounted) return;
+    Navigator.of(context).pop(
+      Llibre(
+        llibreId: llibre.id,
+        titol: llibre.titol,
+        autor: llibre.autor,
+        pagines: llibre.pagines,
+        isbn: llibre.isbn,
+        editorial: llibre.editorial,
+        portadaUrl: llibre.portadaUrl,
+        portadaLocalPath: llibre.portadaLocalPath,
       ),
     );
   }
@@ -178,6 +231,38 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
                       ),
                     ),
                   ),
+                if (_cercantExtern) ...[
+                  const SizedBox(height: 12),
+                  const Center(child: CircularProgressIndicator()),
+                ],
+                if (!_cercantExtern && _resultatsExterns.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    'Resultats de fonts públiques',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ..._resultatsExterns.map(
+                    (llibre) => Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        leading: const Icon(Icons.language_rounded),
+                        title: Text(llibre.titol),
+                        subtitle: Text(
+                          '${llibre.autor}${llibre.editorial.trim().isNotEmpty ? '\n${AppTexts.catalegEditorialLabel}: ${llibre.editorial}' : ''}'
+                          '${llibre.isbn.trim().isNotEmpty ? '\n${AppTexts.catalegIsbnLabel}: ${llibre.isbn}' : ''}',
+                        ),
+                        isThreeLine:
+                            llibre.editorial.trim().isNotEmpty ||
+                            llibre.isbn.trim().isNotEmpty,
+                        trailing: const Icon(Icons.add_circle_outline_rounded),
+                        onTap: () => _seleccionarExtern(llibre),
+                      ),
+                    ),
+                  ),
+                ],
                 OutlinedButton.icon(
                   onPressed: () {
                     setState(() {

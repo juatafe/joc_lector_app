@@ -29,6 +29,8 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
   List<_LlibreCatalegInfo> _llibres = [];
   Set<String> _passaportIds = {};
   Set<String> _passaportTitolAutor = {};
+  List<LlibreCataleg> _resultatsExterns = [];
+  bool _cercantExtern = false;
 
   @override
   void initState() {
@@ -161,6 +163,44 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
     }
   }
 
+  Future<void> _cercarExtern(String text) async {
+    if (text.trim().length < 2) {
+      if (!mounted) return;
+      setState(() {
+        _resultatsExterns = [];
+        _cercantExtern = false;
+      });
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _cercantExtern = true;
+    });
+
+    final resultats = await CatalegLlibresService.buscarExtern(text);
+
+    if (!mounted) return;
+    setState(() {
+      _resultatsExterns = resultats;
+      _cercantExtern = false;
+    });
+  }
+
+  Future<void> _afegirExtern(LlibreCataleg extern) async {
+    final existent = await CatalegLlibresService.buscarPerIsbn(extern.isbn);
+    final llibre = existent ?? extern;
+    await CatalegLlibresService.afegirLlibre(llibre.copyWith(pendentRevisio: true));
+
+    if (!mounted) return;
+    await _carregarCataleg();
+    if (!mounted) return;
+    setState(() {
+      _cerca = '';
+      _resultatsExterns = [];
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final visibles = _llibres.where(_coincideix).toList();
@@ -251,7 +291,9 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                   onChanged: (value) {
                     setState(() {
                       _cerca = value;
+                      _resultatsExterns = [];
                     });
+                    _cercarExtern(value);
                   },
                 ),
                 const SizedBox(height: 8),
@@ -298,8 +340,8 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                 ),
                 const SizedBox(height: 12),
                 if (visibles.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 28),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 28),
                     child: Center(
                       child: Text(
                         AppTexts.catalegSenseResultats,
@@ -418,6 +460,79 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                       ),
                     ),
                   ),
+                if (_cercantExtern) ...[
+                  const SizedBox(height: 16),
+                  const Center(child: CircularProgressIndicator()),
+                ],
+                if (!_cercantExtern && _resultatsExterns.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Resultats de fonts públiques',
+                      style: TextStyle(
+                        color: JocColors.darkGreen,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                  ..._resultatsExterns.map(
+                    (extern) => Card(
+                      color: JocColors.card,
+                      elevation: 0,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        side: BorderSide(
+                          color: JocColors.green.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        leading: CircleAvatar(
+                          backgroundColor: JocColors.green.withValues(alpha: 0.14),
+                          foregroundColor: JocColors.green,
+                          child: const Icon(Icons.language_rounded),
+                        ),
+                        title: Text(
+                          extern.titol,
+                          style: const TextStyle(
+                            color: JocColors.darkGreen,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (extern.autor.isNotEmpty)
+                                Text(
+                                  extern.pagines > 0
+                                      ? '${extern.autor} · ${extern.pagines} pàgines'
+                                      : extern.autor,
+                                ),
+                              if (extern.editorial.isNotEmpty)
+                                Text('Editorial: ${extern.editorial}'),
+                              if (extern.isbn.isNotEmpty)
+                                Text('ISBN: ${extern.isbn}'),
+                            ],
+                          ),
+                        ),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.add_circle_outline_rounded),
+                          tooltip: 'Afegir al catàleg',
+                          onPressed: () => _afegirExtern(extern),
+                        ),
+                        onTap: () => _afegirExtern(extern),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 24),
               ],
             ),

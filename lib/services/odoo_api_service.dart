@@ -212,6 +212,32 @@ class OdooApiService {
     );
   }
 
+  Future<List<Map<String, dynamic>>> buscarLlibresExterns({
+    String? isbn,
+    String? title,
+    String? author,
+    String? query,
+    int maxResults = 5,
+  }) async {
+    final data = await _post(
+      '/joc_lector/api/books/lookup',
+      body: {
+        if (isbn != null && isbn.isNotEmpty) 'isbn': isbn,
+        if (title != null && title.isNotEmpty) 'title': title,
+        if (author != null && author.isNotEmpty) 'author': author,
+        if (query != null && query.isNotEmpty) 'q': query,
+        'max': maxResults,
+      },
+    );
+
+    final results = data['results'];
+    if (results is! List) {
+      return [];
+    }
+
+    return results.whereType<Map>().toList();
+  }
+
   Future<Map<String, dynamic>> _post(
     String path, {
     Map<String, dynamic> body = const {},
