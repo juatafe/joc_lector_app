@@ -4,8 +4,11 @@ import '../i18n/app_texts.dart';
 import '../models/classe_lectora.dart';
 import '../models/llibre.dart';
 import '../models/llibre_cataleg.dart';
+import '../models/notificacio_lectora.dart';
 import '../services/alumne_context_service.dart';
+import '../services/auth_storage_service.dart';
 import '../services/cataleg_llibres_service.dart';
+import '../services/notificacions_service.dart';
 import '../services/odoo_backend_config_service.dart';
 import '../services/odoo_sync_service.dart';
 import '../services/passaport_personal_storage_service.dart';
@@ -41,6 +44,7 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
   bool _guardatAlCataleg = false;
   String _codiClasseSessio = '';
   String _codiAccesActiu = '';
+  String _emailActual = '';
   Llibre? _lecturaPassaport;
   List<Llibre> _lecturesValidades = [];
   late LlibreCataleg _llibre;
@@ -67,6 +71,8 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
     final state = await OdooBackendConfigService.carregar();
     final contextLocal = await AlumneContextService.carregarContext();
     final passaport = await PassaportPersonalStorageService.carregarLlibres();
+    final session = await AuthStorageService.carregarSessio();
+    final email = session?.email ?? '';
     final index = cataleg.indexWhere((item) => item.id == _llibre.id);
     final llibreActual = index == -1 ? _llibre : cataleg[index];
 
@@ -111,6 +117,7 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
           state.appUid.isNotEmpty &&
           state.codiClasseActual.isNotEmpty;
       _codiClasseSessio = codiClasseActiu;
+      _emailActual = email;
       _codiAccesActiu = codiAccesActiu;
       _carregant = false;
     });
@@ -281,12 +288,22 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
   Future<void> _guardarAlCataleg() async {
     if (_guardatAlCataleg) return;
 
+    final session = await AuthStorageService.carregarSessio();
+    final esDocent = session != null && session.esValida;
+
     final existent = _llibre.isbn.isNotEmpty
         ? await CatalegLlibresService.buscarPerIsbn(_llibre.isbn)
         : null;
     final llibreAGuardar = existent ?? _llibre;
+
+    final ara = DateTime.now().toIso8601String();
     await CatalegLlibresService.afegirLlibre(
-      llibreAGuardar.copyWith(pendentRevisio: true),
+      llibreAGuardar.copyWith(
+        pendentRevisio: !esDocent,
+        creatPer: esDocent ? (session.email.isNotEmpty ? session.email : 'docent') : 'alumne',
+        dataCreacio: llibreAGuardar.dataCreacio.isEmpty ? ara : llibreAGuardar.dataCreacio,
+        dataActualitzacio: ara,
+      ),
     );
 
     if (!mounted) return;
@@ -301,6 +318,97 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
     );
 
     await _carregarFitxa();
+  }
+
+  bool _socCreador() {
+    final creatPer = _llibre.creatPer;
+    if (creatPer.isEmpty) return true;
+    if (creatPer == 'docent' || creatPer == 'alumne') return true;
+    return _emailActual.isNotEmpty && creatPer.toLowerCase() == _emailActual.toLowerCase();
+  }
+
+  Future<void> _eliminarDelCataleg() async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Eliminar llibre del catàleg?'),
+        content: const Text('Esta acció no es pot desfer.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(AppTexts.cancelar),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar != true) return;
+
+    final eliminat = await CatalegLlibresService.eliminarLlibre(_llibre.id);
+
+    if (!mounted) return;
+
+    if (eliminat) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Llibre eliminat del catàleg.')),
+      );
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  Future<void> _reportarDadaIncorrecta() async {
+    final resultat = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        final controller = TextEditingController();
+        return AlertDialog(
+          title: const Text('Reportar dada incorrecta'),
+          content: TextField(
+            controller: controller,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              hintText: 'Explica quina dada és incorrecta...',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text(AppTexts.cancelar),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(controller.text),
+              child: const Text('Enviar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (resultat == null || resultat.trim().isEmpty) return;
+
+    final session = await AuthStorageService.carregarSessio();
+    final emailReportador = session?.email ?? 'desconegut';
+
+    await NotificacionsService.afegirNotificacio(
+      NotificacionsService.crearReportIncidencia(
+        llibreId: _llibre.id,
+        llibreTitol: _llibre.titol,
+        reportador: emailReportador,
+        descripcio: resultat,
+        creatPerDesti: _llibre.creatPer,
+      ),
+    );
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Report enviat. Gràcies!')),
+    );
   }
 
   Future<void> _editarLlibre() async {
@@ -467,6 +575,22 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
                         : AppTexts.seguirLlibre,
                   ),
                 ),
+                const SizedBox(height: 8),
+                if (_socCreador())
+                  OutlinedButton.icon(
+                    onPressed: _eliminarDelCataleg,
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    label: const Text('Eliminar del catàleg'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red.shade700,
+                    ),
+                  ),
+                if (!_socCreador() && _llibre.creatPer.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: _reportarDadaIncorrecta,
+                    icon: const Icon(Icons.flag_rounded),
+                    label: const Text('Reportar dada incorrecta'),
+                  ),
                 const SizedBox(height: 18),
                 Text(
                   AppTexts.fitxaRessenyes,

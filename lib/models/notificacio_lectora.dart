@@ -1,5 +1,6 @@
 class NotificacioLectoraTipus {
   static const novaRessenya = 'nova_ressenya';
+  static const reportIncidencia = 'report_incidencia';
 }
 
 class NotificacioLectora {

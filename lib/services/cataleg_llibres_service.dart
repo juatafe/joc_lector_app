@@ -358,6 +358,17 @@ class CatalegLlibresService {
     await actualitzarLlibre(llibre);
   }
 
+  static Future<bool> eliminarLlibre(String id) async {
+    final cataleg = await carregarCataleg();
+    final index = cataleg.indexWhere((item) => item.id == id);
+
+    if (index == -1) return false;
+
+    cataleg.removeAt(index);
+    await guardarCataleg(cataleg);
+    return true;
+  }
+
   static Future<void> actualitzarFitxaLlibre(LlibreCataleg llibreActualitzat) {
     return actualitzarLlibre(llibreActualitzat);
   }

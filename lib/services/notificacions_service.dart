@@ -67,6 +67,25 @@ class NotificacionsService {
     await guardarNotificacions(notificacions);
   }
 
+  static NotificacioLectora crearReportIncidencia({
+    required String llibreId,
+    required String llibreTitol,
+    required String reportador,
+    required String descripcio,
+    required String creatPerDesti,
+  }) {
+    final ara = DateTime.now().toIso8601String();
+    return NotificacioLectora(
+      id: 'report_${DateTime.now().microsecondsSinceEpoch}',
+      tipus: NotificacioLectoraTipus.reportIncidencia,
+      titol: 'Incidència en "$llibreTitol"',
+      missatge: 'Report de $reportador: $descripcio',
+      llibreId: llibreId,
+      dataCreacio: ara,
+      llegida: false,
+    );
+  }
+
   static Future<void> marcarTotesComLlegides() async {
     final notificacions = await carregarNotificacions();
     final actualitzades = notificacions
