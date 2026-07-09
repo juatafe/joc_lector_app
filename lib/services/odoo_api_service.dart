@@ -241,6 +241,71 @@ class OdooApiService {
         .toList();
   }
 
+  Future<LlibreCataleg> guardarLlibreCataleg(LlibreCataleg llibre) async {
+    final token = await AuthStorageService.carregarToken() ?? '';
+    final serverId = int.tryParse(llibre.id);
+    final data = await _post(
+      '/joc_lector/api/professor/llibre/guardar',
+      token: token,
+      body: {
+        if (serverId != null) 'id': serverId,
+        if (serverId != null) 'llibre_id': serverId,
+        if (serverId != null) 'llibreId': serverId,
+        'titol': llibre.titol,
+        'name': llibre.titol,
+        'autor': llibre.autor,
+        'isbn': llibre.isbn,
+        'editorial': llibre.editorial,
+        'pagines': llibre.pagines,
+        'pages': llibre.pagines,
+        'anyPublicacio': llibre.anyPublicacio,
+        'idioma': llibre.idioma,
+        'etiquetes': llibre.etiquetes,
+        'tags': llibre.etiquetes,
+        'sinopsi': llibre.sinopsi,
+        'resum': llibre.sinopsi,
+        'portadaUrl': llibre.portadaUrl,
+        'portada_url': llibre.portadaUrl,
+        'actiu': llibre.actiu,
+        'active': llibre.actiu,
+      },
+    );
+
+    final raw = data['llibre'] ?? data['book'] ?? data['data'];
+    if (raw is Map) {
+      return LlibreCataleg.fromJson(Map<String, dynamic>.from(raw));
+    }
+
+    return llibre;
+  }
+
+  Future<void> eliminarLlibreCataleg(String llibreId) async {
+    final token = await AuthStorageService.carregarToken() ?? '';
+    await _post(
+      '/joc_lector/api/professor/llibre/eliminar',
+      token: token,
+      body: {'id': llibreId, 'llibre_id': llibreId, 'llibreId': llibreId},
+    );
+  }
+
+  Future<void> proposarEliminarLlibreCataleg({
+    required String llibreId,
+    required String motiu,
+  }) async {
+    final token = await AuthStorageService.carregarToken() ?? '';
+    await _post(
+      '/joc_lector/api/professor/llibre/proposar_eliminar',
+      token: token,
+      body: {
+        'id': llibreId,
+        'llibre_id': llibreId,
+        'llibreId': llibreId,
+        'motiu': motiu,
+        'reason': motiu,
+      },
+    );
+  }
+
   Future<Map<String, dynamic>> _post(
     String path, {
     Map<String, dynamic> body = const {},

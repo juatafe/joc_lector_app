@@ -4,11 +4,10 @@ import '../i18n/app_texts.dart';
 import '../models/classe_lectora.dart';
 import '../models/llibre.dart';
 import '../models/llibre_cataleg.dart';
-import '../models/notificacio_lectora.dart';
 import '../services/alumne_context_service.dart';
+import '../services/api_client.dart';
 import '../services/auth_storage_service.dart';
 import '../services/cataleg_llibres_service.dart';
-import '../services/notificacions_service.dart';
 import '../services/odoo_backend_config_service.dart';
 import '../services/odoo_sync_service.dart';
 import '../services/passaport_personal_storage_service.dart';
@@ -300,8 +299,12 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
     await CatalegLlibresService.afegirLlibre(
       llibreAGuardar.copyWith(
         pendentRevisio: !esDocent,
-        creatPer: esDocent ? (session.email.isNotEmpty ? session.email : 'docent') : 'alumne',
-        dataCreacio: llibreAGuardar.dataCreacio.isEmpty ? ara : llibreAGuardar.dataCreacio,
+        creatPer: esDocent
+            ? (session.email.isNotEmpty ? session.email : 'docent')
+            : 'alumne',
+        dataCreacio: llibreAGuardar.dataCreacio.isEmpty
+            ? ara
+            : llibreAGuardar.dataCreacio,
         dataActualitzacio: ara,
       ),
     );
@@ -324,7 +327,8 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
     final creatPer = _llibre.creatPer;
     if (creatPer.isEmpty) return true;
     if (creatPer == 'docent' || creatPer == 'alumne') return true;
-    return _emailActual.isNotEmpty && creatPer.toLowerCase() == _emailActual.toLowerCase();
+    return _emailActual.isNotEmpty &&
+        creatPer.toLowerCase() == _emailActual.toLowerCase();
   }
 
   Future<void> _eliminarDelCataleg() async {
@@ -348,7 +352,29 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
 
     if (confirmar != true) return;
 
-    final eliminat = await CatalegLlibresService.eliminarLlibre(_llibre.id);
+    bool eliminat;
+    try {
+      eliminat = await CatalegLlibresService.eliminarLlibre(_llibre.id);
+    } on ApiClientException catch (e) {
+      if (!mounted) return;
+      if (e.statusCode == 403) {
+        await _proposarEliminarDelCataleg(
+          missatgeInicial:
+              'No pots eliminar este llibre directament perquè pertany a un altre professor o no és d’alumnes teus.',
+        );
+        return;
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No s’ha pogut eliminar el llibre.')),
+      );
+      return;
+    }
 
     if (!mounted) return;
 
@@ -360,20 +386,34 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
     }
   }
 
-  Future<void> _reportarDadaIncorrecta() async {
+  Future<void> _proposarEliminarDelCataleg({
+    String missatgeInicial = '',
+  }) async {
     final resultat = await showDialog<String>(
       context: context,
       builder: (context) {
         final controller = TextEditingController();
         return AlertDialog(
-          title: const Text('Reportar dada incorrecta'),
-          content: TextField(
-            controller: controller,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              hintText: 'Explica quina dada és incorrecta...',
-              border: OutlineInputBorder(),
-            ),
+          title: const Text('Proposar eliminació'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                missatgeInicial.isNotEmpty
+                    ? '$missatgeInicial\n\nS’enviarà un correu al responsable del llibre perquè revise la proposta.'
+                    : 'S’enviarà un correu al responsable del llibre perquè revise la proposta.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  hintText: 'Explica per què proposes retirar-lo...',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
           ),
           actions: [
             TextButton(
@@ -382,32 +422,37 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(controller.text),
-              child: const Text('Enviar'),
+              child: const Text('Enviar proposta'),
             ),
           ],
         );
       },
     );
 
-    if (resultat == null || resultat.trim().isEmpty) return;
+    if (resultat == null) return;
 
-    final session = await AuthStorageService.carregarSessio();
-    final emailReportador = session?.email ?? 'desconegut';
-
-    await NotificacionsService.afegirNotificacio(
-      NotificacionsService.crearReportIncidencia(
-        llibreId: _llibre.id,
-        llibreTitol: _llibre.titol,
-        reportador: emailReportador,
-        descripcio: resultat,
-        creatPerDesti: _llibre.creatPer,
-      ),
-    );
+    try {
+      await CatalegLlibresService.proposarEliminarLlibre(
+        id: _llibre.id,
+        motiu: resultat.trim(),
+      );
+    } on ApiClientException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No s’ha pogut enviar la proposta.')),
+      );
+      return;
+    }
 
     if (!mounted) return;
-
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Report enviat. Gràcies!')),
+      const SnackBar(content: Text('Proposta enviada al responsable.')),
     );
   }
 
@@ -587,9 +632,9 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
                   ),
                 if (!_socCreador() && _llibre.creatPer.isNotEmpty)
                   OutlinedButton.icon(
-                    onPressed: _reportarDadaIncorrecta,
-                    icon: const Icon(Icons.flag_rounded),
-                    label: const Text('Reportar dada incorrecta'),
+                    onPressed: () => _proposarEliminarDelCataleg(),
+                    icon: const Icon(Icons.mail_outline_rounded),
+                    label: const Text('Proposar eliminació'),
                   ),
                 const SizedBox(height: 18),
                 Text(
@@ -724,9 +769,9 @@ class _CodiClasseDialogState extends State<_CodiClasseDialog> {
   Future<void> _entrar() async {
     final codi = _controller.text.trim();
     if (codi.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(AppTexts.campObligatori)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text(AppTexts.campObligatori)));
       return;
     }
 

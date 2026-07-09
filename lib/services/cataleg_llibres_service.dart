@@ -7,6 +7,7 @@ import '../models/classe_lectora.dart';
 import '../models/llibre.dart';
 import '../models/llibre_cataleg.dart';
 import 'classes_storage_service.dart';
+import 'auth_storage_service.dart';
 import 'llibres_storage_service.dart';
 import 'odoo_api_service.dart';
 
@@ -158,7 +159,11 @@ class CatalegLlibresService {
         autor: autor,
         pagines: pagines,
         editorial: raw['publisher']?.toString() ?? '',
-        isbn: raw['isbn13']?.toString() ?? (raw['isbn'] is List && (raw['isbn'] as List).isNotEmpty ? raw['isbn'].first.toString() : ''),
+        isbn:
+            raw['isbn13']?.toString() ??
+            (raw['isbn'] is List && (raw['isbn'] as List).isNotEmpty
+                ? raw['isbn'].first.toString()
+                : ''),
         anyPublicacio: anyPub,
         idioma: raw['language']?.toString() ?? '',
         etiquetes: etiquetes,
@@ -332,12 +337,27 @@ class CatalegLlibresService {
   }
 
   static Future<void> actualitzarLlibre(LlibreCataleg llibreActualitzat) async {
+    final token = await AuthStorageService.carregarToken() ?? '';
+    final LlibreCataleg llibreServidor;
+    if (token.trim().isNotEmpty) {
+      llibreServidor = await OdooApiService().guardarLlibreCataleg(
+        llibreActualitzat,
+      );
+    } else {
+      llibreServidor = llibreActualitzat;
+    }
+
     final cataleg = await carregarCataleg();
 
-    final index = cataleg.indexWhere((item) => item.id == llibreActualitzat.id);
+    final index = cataleg.indexWhere(
+      (item) =>
+          item.id == llibreActualitzat.id ||
+          item.id == llibreServidor.id ||
+          _mateixCataleg(item, llibreServidor),
+    );
 
     final ara = DateTime.now().toIso8601String();
-    final llibreNet = llibreActualitzat.copyWith(dataActualitzacio: ara);
+    final llibreNet = llibreServidor.copyWith(dataActualitzacio: ara);
 
     if (index == -1) {
       cataleg.add(
@@ -359,14 +379,27 @@ class CatalegLlibresService {
   }
 
   static Future<bool> eliminarLlibre(String id) async {
+    await OdooApiService().eliminarLlibreCataleg(id);
+
     final cataleg = await carregarCataleg();
     final index = cataleg.indexWhere((item) => item.id == id);
 
-    if (index == -1) return false;
+    if (index != -1) {
+      cataleg.removeAt(index);
+      await guardarCataleg(cataleg);
+    }
 
-    cataleg.removeAt(index);
-    await guardarCataleg(cataleg);
     return true;
+  }
+
+  static Future<void> proposarEliminarLlibre({
+    required String id,
+    required String motiu,
+  }) {
+    return OdooApiService().proposarEliminarLlibreCataleg(
+      llibreId: id,
+      motiu: motiu,
+    );
   }
 
   static Future<void> actualitzarFitxaLlibre(LlibreCataleg llibreActualitzat) {
