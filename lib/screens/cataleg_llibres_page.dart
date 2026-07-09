@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../i18n/app_texts.dart';
@@ -31,11 +33,19 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
   Set<String> _passaportTitolAutor = {};
   List<LlibreCataleg> _resultatsExterns = [];
   bool _cercantExtern = false;
+  String _errorExtern = '';
+  Timer? _debounceTimer;
 
   @override
   void initState() {
     super.initState();
     _carregarCataleg();
+  }
+
+  @override
+  void dispose() {
+    _debounceTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _carregarCataleg() async {
@@ -164,26 +174,43 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
   }
 
   Future<void> _cercarExtern(String text) async {
+    _debounceTimer?.cancel();
+
     if (text.trim().length < 2) {
       if (!mounted) return;
       setState(() {
         _resultatsExterns = [];
         _cercantExtern = false;
+        _errorExtern = '';
       });
       return;
     }
 
-    if (!mounted) return;
-    setState(() {
-      _cercantExtern = true;
-    });
+    _debounceTimer = Timer(const Duration(milliseconds: 600), () async {
+      if (!mounted) return;
+      setState(() {
+        _cercantExtern = true;
+        _errorExtern = '';
+      });
 
-    final resultats = await CatalegLlibresService.buscarExtern(text);
-
-    if (!mounted) return;
-    setState(() {
-      _resultatsExterns = resultats;
-      _cercantExtern = false;
+      try {
+        final resultats = await CatalegLlibresService.buscarExtern(text);
+        if (!mounted) return;
+        setState(() {
+          _resultatsExterns = resultats;
+          _cercantExtern = false;
+          if (resultats.isEmpty) {
+            _errorExtern = 'No s\'han trobat resultats en fonts públiques.';
+          }
+        });
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _resultatsExterns = [];
+          _cercantExtern = false;
+          _errorExtern = 'Error consultant fonts públiques.';
+        });
+      }
     });
   }
 
@@ -292,6 +319,7 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                     setState(() {
                       _cerca = value;
                       _resultatsExterns = [];
+                      _errorExtern = '';
                     });
                     _cercarExtern(value);
                   },
@@ -462,19 +490,56 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                   ),
                 if (_cercantExtern) ...[
                   const SizedBox(height: 16),
-                  const Center(child: CircularProgressIndicator()),
+                  const Center(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'Cercant en fonts públiques...',
+                          style: TextStyle(
+                            fontStyle: FontStyle.italic,
+                            color: Colors.grey,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (!_cercantExtern && _resultatsExterns.isEmpty && _errorExtern.isNotEmpty && _cerca.trim().length >= 2) ...[
+                  const SizedBox(height: 12),
+                  Center(
+                    child: Text(
+                      _errorExtern,
+                      style: TextStyle(
+                        color: Colors.grey[600],
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
                 ],
                 if (!_cercantExtern && _resultatsExterns.isNotEmpty) ...[
                   const SizedBox(height: 20),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      'Resultats de fonts públiques',
-                      style: TextStyle(
-                        color: JocColors.darkGreen,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                      ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.language_rounded, size: 18, color: JocColors.green),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Fonts públiques (${_resultatsExterns.length})',
+                          style: TextStyle(
+                            color: JocColors.darkGreen,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   ..._resultatsExterns.map(

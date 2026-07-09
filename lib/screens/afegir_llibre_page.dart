@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../i18n/app_texts.dart';
@@ -27,9 +29,12 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
   bool _mostrarManual = false;
   bool _carregant = false;
   bool _cercantExtern = false;
+  String _errorExtern = '';
+  Timer? _debounceTimer;
 
   @override
   void dispose() {
+    _debounceTimer?.cancel();
     _cercaController.dispose();
     _titolController.dispose();
     _autorController.dispose();
@@ -62,28 +67,44 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
   }
 
   Future<void> _cercarExtern(String text) async {
+    _debounceTimer?.cancel();
+
     if (text.trim().length < 2) {
       if (mounted) {
         setState(() {
           _resultatsExterns = [];
           _cercantExtern = false;
+          _errorExtern = '';
         });
       }
       return;
     }
 
-    if (mounted) {
+    _debounceTimer = Timer(const Duration(milliseconds: 600), () async {
+      if (!mounted) return;
       setState(() {
         _cercantExtern = true;
+        _errorExtern = '';
       });
-    }
 
-    final resultats = await CatalegLlibresService.buscarExtern(text);
-
-    if (!mounted) return;
-    setState(() {
-      _resultatsExterns = resultats;
-      _cercantExtern = false;
+      try {
+        final resultats = await CatalegLlibresService.buscarExtern(text);
+        if (!mounted) return;
+        setState(() {
+          _resultatsExterns = resultats;
+          _cercantExtern = false;
+          if (resultats.isEmpty) {
+            _errorExtern = 'No s\'han trobat resultats en fonts públiques.';
+          }
+        });
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _resultatsExterns = [];
+          _cercantExtern = false;
+          _errorExtern = 'Error consultant fonts públiques.';
+        });
+      }
     });
   }
 
@@ -233,12 +254,45 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
                   ),
                 if (_cercantExtern) ...[
                   const SizedBox(height: 12),
-                  const Center(child: CircularProgressIndicator()),
+                  const Center(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'Cercant en fonts públiques...',
+                          style: TextStyle(
+                            fontStyle: FontStyle.italic,
+                            color: Colors.grey,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (!_cercantExtern && _resultatsExterns.isEmpty && _errorExtern.isNotEmpty && _cercaController.text.trim().length >= 2) ...[
+                  const SizedBox(height: 8),
+                  Center(
+                    child: Text(
+                      _errorExtern,
+                      style: TextStyle(
+                        color: Colors.grey[600],
+                        fontStyle: FontStyle.italic,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
                 ],
                 if (!_cercantExtern && _resultatsExterns.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Text(
-                    'Resultats de fonts públiques',
+                    'Fonts públiques (${_resultatsExterns.length})',
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
