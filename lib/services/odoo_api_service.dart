@@ -235,7 +235,10 @@ class OdooApiService {
       return [];
     }
 
-    return results.whereType<Map>().toList();
+    return results
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
   }
 
   Future<Map<String, dynamic>> _post(
