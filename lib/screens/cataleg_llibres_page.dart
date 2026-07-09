@@ -25,6 +25,8 @@ class CatalegLlibresPage extends StatefulWidget {
 }
 
 class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
+  static const _paginaSize = 8;
+
   bool _carregant = true;
   String _cerca = '';
   List<_LlibreCatalegInfo> _llibres = [];
@@ -34,6 +36,7 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
   bool _cercantExtern = false;
   String _errorExtern = '';
   Timer? _debounceTimer;
+  int _paginaActual = 1;
 
   @override
   void initState() {
@@ -237,6 +240,8 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
   @override
   Widget build(BuildContext context) {
     final visibles = _llibres.where(_coincideix).toList();
+    final visiblesPaginats = visibles.take(_paginaActual * _paginaSize).toList();
+    final hiHaMes = visibles.length > visiblesPaginats.length;
     final totalRessenyes = _llibres.fold<int>(
       0,
       (total, info) => total + info.totalRessenyes,
@@ -329,6 +334,7 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                       _cerca = value;
                       _resultatsExterns = [];
                       _errorExtern = '';
+                      _paginaActual = 1;
                     });
                     _cercarExtern(value);
                   },
@@ -354,7 +360,7 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                     ),
                   )
                 else
-                  ...visibles.map(
+                  ...visiblesPaginats.map(
                     (info) => Card(
                       color: JocColors.card,
                       elevation: 0,
@@ -461,6 +467,23 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                         isThreeLine: false,
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => _obrirFitxa(info),
+                      ),
+                    ),
+                  ),
+                if (hiHaMes)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Center(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          setState(() {
+                            _paginaActual++;
+                          });
+                        },
+                        icon: const Icon(Icons.expand_more_rounded),
+                        label: Text(
+                          'Carregar més (${visibles.length - visiblesPaginats.length} restants)',
+                        ),
                       ),
                     ),
                   ),
