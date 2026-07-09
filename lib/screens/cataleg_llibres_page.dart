@@ -27,7 +27,6 @@ class CatalegLlibresPage extends StatefulWidget {
 class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
   bool _carregant = true;
   String _cerca = '';
-  _CatalegFiltre _filtre = _CatalegFiltre.tots;
   List<_LlibreCatalegInfo> _llibres = [];
   Set<String> _passaportIds = {};
   Set<String> _passaportTitolAutor = {};
@@ -142,14 +141,9 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
   }
 
   bool _coincideixFiltre(_LlibreCatalegInfo info) {
-    switch (_filtre) {
-      case _CatalegFiltre.pendents:
-        return info.llibre.pendentRevisio;
-      case _CatalegFiltre.actius:
-        return info.llibre.actiu;
-      case _CatalegFiltre.tots:
-        return true;
-    }
+    if (info.llibre.pendentRevisio) return false;
+    if (!info.llibre.actiu) return false;
+    return true;
   }
 
   Future<void> _obrirFitxa(_LlibreCatalegInfo info) async {
@@ -338,39 +332,6 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                     });
                     _cercarExtern(value);
                   },
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Tots'),
-                      selected: _filtre == _CatalegFiltre.tots,
-                      onSelected: (_) {
-                        setState(() {
-                          _filtre = _CatalegFiltre.tots;
-                        });
-                      },
-                    ),
-                    ChoiceChip(
-                      label: const Text(AppTexts.catalegFiltrePendents),
-                      selected: _filtre == _CatalegFiltre.pendents,
-                      onSelected: (_) {
-                        setState(() {
-                          _filtre = _CatalegFiltre.pendents;
-                        });
-                      },
-                    ),
-                    ChoiceChip(
-                      label: const Text(AppTexts.catalegFiltreActius),
-                      selected: _filtre == _CatalegFiltre.actius,
-                      onSelected: (_) {
-                        setState(() {
-                          _filtre = _CatalegFiltre.actius;
-                        });
-                      },
-                    ),
-                  ],
                 ),
                 const SizedBox(height: 12),
                 Align(
@@ -619,8 +580,6 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
     );
   }
 }
-
-enum _CatalegFiltre { tots, pendents, actius }
 
 class _LlibreCatalegInfo {
   const _LlibreCatalegInfo({
