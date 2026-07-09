@@ -55,7 +55,12 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
       _carregant = true;
     });
 
-    final cataleg = await CatalegLlibresService.carregarCataleg();
+    List<LlibreCataleg> cataleg;
+    try {
+      cataleg = await CatalegLlibresService.sincronitzarCatalegOdoo();
+    } catch (_) {
+      cataleg = await CatalegLlibresService.carregarCataleg();
+    }
     final lecturesValidades = widget.classe == null
         ? await CatalegLlibresService.carregarLecturesValidadesGlobals()
         : await CatalegLlibresService.carregarLecturesValidadesClasse(
@@ -308,7 +313,9 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
   @override
   Widget build(BuildContext context) {
     final visibles = _llibres.where(_coincideix).toList();
-    final visiblesPaginats = visibles.take(_paginaActual * _paginaSize).toList();
+    final visiblesPaginats = visibles
+        .take(_paginaActual * _paginaSize)
+        .toList();
     final hiHaMes = visibles.length > visiblesPaginats.length;
     final totalRessenyes = _llibres.fold<int>(
       0,
@@ -351,7 +358,10 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                         title: '${_llibres.length}',
                         subtitle: AppTexts.catalegLlibres,
                         onTap: _llibres.isNotEmpty
-                            ? () => _mostrarLlistat('Llibres al catàleg', _llibres.map((e) => e.llibre.titol).toList())
+                            ? () => _mostrarLlistat(
+                                'Llibres al catàleg',
+                                _llibres.map((e) => e.llibre.titol).toList(),
+                              )
                             : null,
                       ),
                     ),
@@ -590,7 +600,10 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                     ),
                   ),
                 ],
-                if (!_cercantExtern && _resultatsExterns.isEmpty && _errorExtern.isNotEmpty && _cerca.trim().length >= 2) ...[
+                if (!_cercantExtern &&
+                    _resultatsExterns.isEmpty &&
+                    _errorExtern.isNotEmpty &&
+                    _cerca.trim().length >= 2) ...[
                   const SizedBox(height: 12),
                   Center(
                     child: Text(
@@ -608,7 +621,11 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Row(
                       children: [
-                        Icon(Icons.language_rounded, size: 18, color: JocColors.green),
+                        Icon(
+                          Icons.language_rounded,
+                          size: 18,
+                          color: JocColors.green,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           'Fonts públiques (${_resultatsExterns.length})',
@@ -638,7 +655,9 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                           vertical: 10,
                         ),
                         leading: CircleAvatar(
-                          backgroundColor: JocColors.green.withValues(alpha: 0.14),
+                          backgroundColor: JocColors.green.withValues(
+                            alpha: 0.14,
+                          ),
                           foregroundColor: JocColors.green,
                           child: const Icon(Icons.language_rounded),
                         ),
