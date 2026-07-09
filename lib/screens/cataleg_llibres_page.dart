@@ -163,6 +163,11 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
     _carregarCataleg();
   }
 
+  void _obrirPrimerLlibre() {
+    if (_llibres.isEmpty) return;
+    _obrirFitxa(_llibres.first);
+  }
+
   Future<void> _afegirLlibre() async {
     final canviat = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => const EditarLlibreCatalegPage()),
@@ -215,31 +220,19 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
   }
 
   Future<void> _afegirExtern(LlibreCataleg extern) async {
-    final existent = await CatalegLlibresService.buscarPerIsbn(extern.isbn);
-    final llibre = existent ?? extern;
-    await CatalegLlibresService.afegirLlibre(llibre.copyWith(pendentRevisio: true));
-
     if (!mounted) return;
-
-    final llibreGuardat = await CatalegLlibresService.buscarPerIsbn(extern.isbn)
-        ?? llibre;
 
     setState(() {
       _cerca = '';
       _resultatsExterns = [];
     });
 
-    await _obrirFitxaExtern(llibreGuardat);
-  }
-
-  Future<void> _obrirFitxaExtern(LlibreCataleg llibre) async {
-    if (!mounted) return;
-
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => FitxaLlibrePage(
           classe: widget.classe,
-          llibre: llibre,
+          llibre: extern,
+          externNoGuardat: true,
         ),
       ),
     );
@@ -290,6 +283,9 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                         icon: Icons.menu_book_rounded,
                         title: '${_llibres.length}',
                         subtitle: AppTexts.catalegLlibres,
+                        onTap: _llibres.isNotEmpty
+                            ? () => _obrirPrimerLlibre()
+                            : null,
                       ),
                     ),
                     const SizedBox(width: 8),

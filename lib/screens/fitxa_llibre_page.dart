@@ -18,10 +18,16 @@ import 'editar_llibre_cataleg_page.dart';
 import 'passaport_page.dart';
 
 class FitxaLlibrePage extends StatefulWidget {
-  const FitxaLlibrePage({super.key, this.classe, required this.llibre});
+  const FitxaLlibrePage({
+    super.key,
+    this.classe,
+    required this.llibre,
+    this.externNoGuardat = false,
+  });
 
   final ClasseLectora? classe;
   final LlibreCataleg llibre;
+  final bool externNoGuardat;
 
   @override
   State<FitxaLlibrePage> createState() => _FitxaLlibrePageState();
@@ -32,6 +38,7 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
   bool _seguit = false;
   bool _teAlPassaport = false;
   bool _teSessioClasseActiva = false;
+  bool _guardatAlCataleg = false;
   String _codiClasseSessio = '';
   String _codiAccesActiu = '';
   Llibre? _lecturaPassaport;
@@ -271,6 +278,31 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
     );
   }
 
+  Future<void> _guardarAlCataleg() async {
+    if (_guardatAlCataleg) return;
+
+    final existent = _llibre.isbn.isNotEmpty
+        ? await CatalegLlibresService.buscarPerIsbn(_llibre.isbn)
+        : null;
+    final llibreAGuardar = existent ?? _llibre;
+    await CatalegLlibresService.afegirLlibre(
+      llibreAGuardar.copyWith(pendentRevisio: true),
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      _guardatAlCataleg = true;
+      _llibre = llibreAGuardar;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text(AppTexts.catalegLlibreGuardat)),
+    );
+
+    await _carregarFitxa();
+  }
+
   Future<void> _editarLlibre() async {
     final canviat = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -407,6 +439,14 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                if (widget.externNoGuardat && !_guardatAlCataleg)
+                  OutlinedButton.icon(
+                    onPressed: _guardarAlCataleg,
+                    icon: const Icon(Icons.save_rounded),
+                    label: const Text(AppTexts.catalegAfegirLlibre),
+                  ),
+                if (widget.externNoGuardat && !_guardatAlCataleg)
+                  const SizedBox(height: 8),
                 if (_llibre.pendentRevisio)
                   OutlinedButton.icon(
                     onPressed: _editarLlibre,
