@@ -220,12 +220,31 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
     await CatalegLlibresService.afegirLlibre(llibre.copyWith(pendentRevisio: true));
 
     if (!mounted) return;
-    await _carregarCataleg();
-    if (!mounted) return;
+
+    final llibreGuardat = await CatalegLlibresService.buscarPerIsbn(extern.isbn)
+        ?? llibre;
+
     setState(() {
       _cerca = '';
       _resultatsExterns = [];
     });
+
+    await _obrirFitxaExtern(llibreGuardat);
+  }
+
+  Future<void> _obrirFitxaExtern(LlibreCataleg llibre) async {
+    if (!mounted) return;
+
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FitxaLlibrePage(
+          classe: widget.classe,
+          llibre: llibre,
+        ),
+      ),
+    );
+
+    _carregarCataleg();
   }
 
   @override

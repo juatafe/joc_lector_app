@@ -407,6 +407,13 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                if (_llibre.pendentRevisio)
+                  OutlinedButton.icon(
+                    onPressed: _editarLlibre,
+                    icon: const Icon(Icons.edit_rounded),
+                    label: const Text(AppTexts.catalegEditarLlibre),
+                  ),
+                if (_llibre.pendentRevisio) const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: _alternarSeguiment,
                   icon: Icon(

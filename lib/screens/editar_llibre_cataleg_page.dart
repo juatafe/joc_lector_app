@@ -31,7 +31,7 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
   late final TextEditingController _editorialController;
   late final TextEditingController _isbnController;
   late final TextEditingController _anyPublicacioController;
-  late final TextEditingController _idiomaController;
+  String _idiomaSeleccionada = '';
   late final TextEditingController _paginesController;
   late final TextEditingController _etiquetesController;
   late final TextEditingController _sinopsiController;
@@ -53,7 +53,7 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
     _anyPublicacioController = TextEditingController(
       text: llibre?.anyPublicacio ?? '',
     );
-    _idiomaController = TextEditingController(text: llibre?.idioma ?? '');
+    _idiomaSeleccionada = llibre?.idioma ?? '';
     _paginesController = TextEditingController(
       text: llibre == null || llibre.pagines <= 0 ? '' : '${llibre.pagines}',
     );
@@ -72,7 +72,6 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
     _editorialController.dispose();
     _isbnController.dispose();
     _anyPublicacioController.dispose();
-    _idiomaController.dispose();
     _paginesController.dispose();
     _etiquetesController.dispose();
     _sinopsiController.dispose();
@@ -100,7 +99,7 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
       editorial: _editorialController.text.trim(),
       isbn: _isbnController.text.trim(),
       anyPublicacio: _anyPublicacioController.text.trim(),
-      idioma: _idiomaController.text.trim(),
+      idioma: _idiomaSeleccionada,
       pagines: int.tryParse(_paginesController.text.trim()) ?? 0,
       etiquetes: _etiquetesController.text
           .split(',')
@@ -410,19 +409,33 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
                 validator: _validarAny,
               ),
               const SizedBox(height: 12),
-              TextFormField(
-                controller: _idiomaController,
-                maxLength: 30,
+              DropdownButtonFormField<String>(
+                value: _idiomaSeleccionada.isEmpty
+                    ? null
+                    : _idiomaSeleccionada,
                 decoration: const InputDecoration(
                   labelText: AppTexts.catalegIdiomaLabel,
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) => _validarParaules(
-                  value,
-                  4,
-                  AppTexts.catalegIdiomaLabel,
-                  obligatori: false,
-                ),
+                items: const [
+                  DropdownMenuItem(value: '', child: Text('Sense especificar')),
+                  DropdownMenuItem(value: 'Valencià', child: Text('Valencià')),
+                  DropdownMenuItem(value: 'Castellà', child: Text('Castellà')),
+                  DropdownMenuItem(value: 'Català', child: Text('Català')),
+                  DropdownMenuItem(value: 'Anglès', child: Text('Anglès')),
+                  DropdownMenuItem(value: 'Francès', child: Text('Francès')),
+                  DropdownMenuItem(value: 'Alemany', child: Text('Alemany')),
+                  DropdownMenuItem(value: 'Italià', child: Text('Italià')),
+                  DropdownMenuItem(value: 'Portuguès', child: Text('Portuguès')),
+                  DropdownMenuItem(value: 'Japonès', child: Text('Japonès')),
+                  DropdownMenuItem(value: 'Xinès', child: Text('Xinès')),
+                  DropdownMenuItem(value: 'Àrab', child: Text('Àrab')),
+                ],
+                onChanged: (value) {
+                  setState(() {
+                    _idiomaSeleccionada = value ?? '';
+                  });
+                },
               ),
               const SizedBox(height: 12),
               TextFormField(
