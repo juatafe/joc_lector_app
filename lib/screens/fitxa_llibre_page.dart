@@ -7,13 +7,13 @@ import '../models/llibre_cataleg.dart';
 import '../services/alumne_context_service.dart';
 import '../services/cataleg_llibres_service.dart';
 import '../services/odoo_backend_config_service.dart';
+import '../services/odoo_sync_service.dart';
 import '../services/passaport_personal_storage_service.dart';
 import '../services/seguiment_llibres_service.dart';
 import '../theme/joc_colors.dart';
 import '../widgets/joc_header.dart';
 import '../widgets/joc_page.dart';
 import '../widgets/joc_stat_card.dart';
-import 'entrar_codi_page.dart';
 import 'editar_llibre_cataleg_page.dart';
 import 'passaport_page.dart';
 
@@ -109,7 +109,7 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
     });
   }
 
-  Future<void> _afegirAlPassaport({required bool avisarClasse}) async {
+  Future<void> _afegirAlPassaport() async {
     final passaport = await PassaportPersonalStorageService.carregarLlibres();
 
     for (final lectura in passaport) {
@@ -128,10 +128,22 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
       }
     }
 
+    if (!_teSessioClasseActiva) {
+      if (!mounted) return;
+
+      final result = await showDialog<String>(
+        context: context,
+        builder: (context) => _CodiClasseDialog(),
+      );
+
+      if (result == null || result.isEmpty) return;
+
+      await _entrarAmbCodiILlegir(result);
+      return;
+    }
+
     final ara = DateTime.now().toIso8601String();
-    final codiClasse = _codiClasseSessio.isNotEmpty
-        ? _codiClasseSessio
-        : 'PASSAPORT_LOCAL';
+    final codiClasse = _codiClasseSessio;
     final codiAcces = _codiAccesActiu.isNotEmpty ? _codiAccesActiu : codiClasse;
 
     final lecturaNova = Llibre(
@@ -162,16 +174,67 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          avisarClasse
-              ? AppTexts.fitxaAvisClasseNecessaria
-              : AppTexts.fitxaLlibreAfegitPassaport,
-        ),
-      ),
+      const SnackBar(content: Text(AppTexts.fitxaLlibreAfegitPassaport)),
     );
 
     await _carregarFitxa();
+  }
+
+  Future<void> _entrarAmbCodiILlegir(String codiAlumne) async {
+    setState(() {
+      _carregant = true;
+    });
+
+    try {
+      final sync = OdooSyncService();
+      final teBackend = await sync.teBackendConfigurat();
+
+      if (!teBackend) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(AppTexts.codiLecturaNoTrobat)),
+        );
+        return;
+      }
+
+      final resultatOdoo = await sync.buscarAlumnePerCodi(
+        codiAlumne,
+        privacyAccepted: true,
+        privacyVersion: '',
+      );
+
+      if (resultatOdoo == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(AppTexts.codiLecturaNoTrobat)),
+        );
+        return;
+      }
+
+      await AlumneContextService.guardarContext(
+        codiClasse: resultatOdoo.classe.codi,
+        codiAcces: resultatOdoo.alumne.codiAcces,
+      );
+
+      if (!mounted) return;
+
+      await _carregarFitxa();
+
+      if (!_teSessioClasseActiva) return;
+
+      await _afegirAlPassaport();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(AppTexts.codiLecturaNoTrobat)),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _carregant = false;
+        });
+      }
+    }
   }
 
   Future<void> _obrirPassaport() async {
@@ -329,24 +392,18 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
                 FilledButton.icon(
                   onPressed: _teAlPassaport
                       ? _obrirPassaport
-                      : () => _afegirAlPassaport(
-                          avisarClasse: !_teSessioClasseActiva,
-                        ),
+                      : _afegirAlPassaport,
                   icon: Icon(
                     _teAlPassaport
                         ? Icons.auto_stories_rounded
-                        : (_teSessioClasseActiva
-                              ? Icons.playlist_add_check_rounded
-                              : Icons.save_rounded),
+                        : Icons.playlist_add_check_rounded,
                   ),
                   label: Text(
                     _teAlPassaport
                         ? (_lecturaPassaport?.estat == LlibreEstat.llegint
                               ? AppTexts.fitxaContinuarLectura
                               : AppTexts.fitxaVeurePassaport)
-                        : (_teSessioClasseActiva
-                              ? AppTexts.fitxaRegistrarLectura
-                              : AppTexts.fitxaGuardarLecturaLocal),
+                        : AppTexts.fitxaRegistrarLlecturaSenseSessio,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -363,20 +420,6 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
                         : AppTexts.seguirLlibre,
                   ),
                 ),
-                if (!_teSessioClasseActiva) ...[
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const EntrarCodiPage(),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.qr_code_rounded),
-                    label: const Text(AppTexts.entrarAmbCodiClasse),
-                  ),
-                ],
                 const SizedBox(height: 18),
                 Text(
                   AppTexts.fitxaRessenyes,
@@ -447,5 +490,79 @@ class _FitxaLlibrePageState extends State<FitxaLlibrePage> {
               ],
             ),
     );
+  }
+}
+
+class _CodiClasseDialog extends StatefulWidget {
+  @override
+  State<_CodiClasseDialog> createState() => _CodiClasseDialogState();
+}
+
+class _CodiClasseDialogState extends State<_CodiClasseDialog> {
+  final _controller = TextEditingController();
+  bool _validant = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text(AppTexts.fitxaDialogCodiTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(AppTexts.fitxAvisClasseNecessaria),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            textCapitalization: TextCapitalization.characters,
+            enabled: !_validant,
+            decoration: const InputDecoration(
+              hintText: AppTexts.fitxaDialogCodiHint,
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.tag_rounded),
+            ),
+            onSubmitted: (_) => _entrar(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _validant ? null : () => Navigator.of(context).pop(),
+          child: const Text(AppTexts.cancelar),
+        ),
+        FilledButton.icon(
+          onPressed: _validant ? null : _entrar,
+          icon: _validant
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.login_rounded),
+          label: const Text(AppTexts.fitxaDialogEntrar),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _entrar() async {
+    final codi = _controller.text.trim();
+    if (codi.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(AppTexts.campObligatori)),
+      );
+      return;
+    }
+
+    setState(() {
+      _validant = true;
+    });
+
+    Navigator.of(context).pop(codi);
   }
 }

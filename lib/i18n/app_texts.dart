@@ -618,11 +618,15 @@ class AppTexts {
       'Encara no hi ha ressenyes revisades per a este llibre.';
   static const fitxaLlibreNoTrobada = 'No s’ha trobat la fitxa del llibre.';
   static const fitxaRegistrarLectura = 'Registrar lectura';
+  static const fitxaRegistrarLlecturaSenseSessio = 'Registrar lectura';
   static const fitxaGuardarLecturaLocal = 'Guardar lectura en local';
   static const fitxaVeurePassaport = 'Vore al meu passaport';
   static const fitxaContinuarLectura = 'Continuar lectura';
-  static const fitxaAvisClasseNecessaria =
-      'Pots guardar la lectura en local. Per sumar punts, validació docent i rànquing, entra amb codi de classe.';
+  static const fitxAvisClasseNecessaria =
+      'Per sumar punts i validació docent, entra amb el teu codi de classe.';
+  static const fitxaDialogCodiTitle = 'Codi de classe';
+  static const fitxaDialogCodiHint = 'Exemple: ORONETA-02-RQ';
+  static const fitxaDialogEntrar = 'Entrar i registrar';
   static const fitxaLlibreAfegitPassaport =
       'Llibre afegit al teu passaport lector.';
   static const fitxaJaAlPassaport =
