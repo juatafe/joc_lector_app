@@ -286,13 +286,13 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
         .where((item) => item.isNotEmpty)
         .toList();
 
-    if (etiquetes.length > 8) {
-      return 'Usa com a màxim 8 etiquetes.';
+    if (etiquetes.length > 12) {
+      return 'Usa com a màxim 12 etiquetes.';
     }
 
     for (final etiqueta in etiquetes) {
-      if (_comptarParaules(etiqueta) > 3) {
-        return 'Cada etiqueta pot tindre com a màxim 3 paraules.';
+      if (_comptarParaules(etiqueta) > 4) {
+        return 'Cada etiqueta pot tindre com a màxim 4 paraules.';
       }
     }
 
@@ -375,14 +375,14 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _editorialController,
-                maxLength: 60,
+                maxLength: 120,
                 decoration: const InputDecoration(
                   labelText: AppTexts.catalegEditorialLabel,
                   border: OutlineInputBorder(),
                 ),
                 validator: (value) => _validarParaules(
                   value,
-                  8,
+                  20,
                   AppTexts.catalegEditorialLabel,
                   obligatori: false,
                 ),
@@ -450,7 +450,7 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _etiquetesController,
-                maxLength: 120,
+                maxLength: 200,
                 decoration: const InputDecoration(
                   labelText: AppTexts.catalegEtiquetesLabel,
                   hintText: AppTexts.catalegEtiquetesHint,
