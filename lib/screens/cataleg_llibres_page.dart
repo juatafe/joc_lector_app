@@ -165,6 +165,74 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
     _obrirFitxa(_llibres.first);
   }
 
+  void _mostrarLlistat(String titol, List<String> items) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(titol),
+        content: items.isEmpty
+            ? const Text('No hi ha cap element.')
+            : SizedBox(
+                width: double.maxFinite,
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: items.length,
+                  itemBuilder: (context, index) => ListTile(
+                    leading: const Icon(Icons.menu_book_rounded, size: 20),
+                    title: Text(items[index]),
+                    dense: true,
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      if (index < _llibres.length) {
+                        _obrirFitxa(_llibres[index]);
+                      }
+                    },
+                  ),
+                ),
+              ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text(AppTexts.cancelar),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _eliminarLlibre(LlibreCataleg llibre) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Eliminar llibre del catàleg?'),
+        content: Text('Vols eliminar "${llibre.titol}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(AppTexts.cancelar),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar != true) return;
+
+    final eliminat = await CatalegLlibresService.eliminarLlibre(llibre.id);
+
+    if (!mounted) return;
+
+    if (eliminat) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Llibre eliminat del catàleg.')),
+      );
+      await _carregarCataleg();
+    }
+  }
+
   Future<void> _afegirLlibre() async {
     final canviat = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => const EditarLlibreCatalegPage()),
@@ -283,7 +351,7 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                         title: '${_llibres.length}',
                         subtitle: AppTexts.catalegLlibres,
                         onTap: _llibres.isNotEmpty
-                            ? () => _obrirPrimerLlibre()
+                            ? () => _mostrarLlistat('Llibres al catàleg', _llibres.map((e) => e.llibre.titol).toList())
                             : null,
                       ),
                     ),
@@ -465,7 +533,19 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                           ),
                         ),
                         isThreeLine: false,
-                        trailing: const Icon(Icons.chevron_right_rounded),
+                        trailing: PopupMenuButton<String>(
+                          onSelected: (value) {
+                            if (value == 'eliminar') {
+                              _eliminarLlibre(info.llibre);
+                            }
+                          },
+                          itemBuilder: (context) => [
+                            const PopupMenuItem(
+                              value: 'eliminar',
+                              child: Text('Eliminar del catàleg'),
+                            ),
+                          ],
+                        ),
                         onTap: () => _obrirFitxa(info),
                       ),
                     ),
