@@ -366,10 +366,11 @@ void main() {
     expect(listSource, contains('Vore espai lector'));
     expect(listSource, contains('Vore o imprimir credencial'));
     expect(listSource, contains('Regenerar codi d’accés'));
-    expect(spaceSource, contains('Mode de vista de l’alumne'));
-    expect(spaceSource, contains('Activar assistència'));
+    expect(spaceSource, contains('PassaportPage'));
+    expect(spaceSource, contains('Assistència docent activa'));
     expect(spaceSource, contains('Eixir de l’espai lector'));
-    expect(spaceSource, contains('Els canvis quedaran registrats'));
+    expect(spaceSource, contains('Els canvis quedaran '));
+    expect(spaceSource, contains('registrats amb la teua identitat docent.'));
     expect(spaceSource, isNot(contains('concedir punts')));
   });
 

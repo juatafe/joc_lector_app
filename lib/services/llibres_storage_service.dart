@@ -35,6 +35,11 @@ class LlibresStorageService {
     return llibres;
   }
 
+  static Future<void> eliminarLlibres(String codiClasse) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_key(codiClasse));
+  }
+
   static Future<void> guardarLlibres({
     required String codiClasse,
     required List<Llibre> llibres,

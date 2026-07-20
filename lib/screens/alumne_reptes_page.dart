@@ -12,10 +12,14 @@ class AlumneReptesPage extends StatefulWidget {
     super.key,
     required this.codiClasse,
     required this.llibres,
+    this.delegatedToken = '',
+    this.delegatedStudentId = '',
   });
 
   final String codiClasse;
   final List<Llibre> llibres;
+  final String delegatedToken;
+  final String delegatedStudentId;
 
   @override
   State<AlumneReptesPage> createState() => _AlumneReptesPageState();
@@ -35,10 +39,16 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
     var reptes = <RepteLector>[];
     try {
       final state = await OdooBackendConfigService.carregar();
-      if (state.alumneToken.isNotEmpty) {
+      final token = widget.delegatedToken.isNotEmpty
+          ? widget.delegatedToken
+          : state.alumneToken;
+      final appUid = widget.delegatedStudentId.isNotEmpty
+          ? widget.delegatedStudentId
+          : state.appUid;
+      if (token.isNotEmpty) {
         reptes = await OdooApiService().carregarReptesAlumne(
-          token: state.alumneToken,
-          appUid: state.appUid,
+          token: token,
+          appUid: appUid,
           codiClasse: widget.codiClasse,
         );
       }

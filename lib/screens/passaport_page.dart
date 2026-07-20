@@ -6,6 +6,7 @@ import '../services/alumne_context_service.dart';
 import '../services/llibres_storage_service.dart';
 import '../services/odoo_backend_config_service.dart';
 import '../services/passaport_personal_storage_service.dart';
+import '../services/odoo_api_service.dart';
 import 'afegir_llibre_page.dart';
 import 'alumne_reptes_page.dart';
 import 'cataleg_llibres_page.dart';
@@ -20,12 +21,16 @@ class PassaportPage extends StatefulWidget {
     this.alumneId = '',
     this.alumneEtiqueta = '',
     this.codiAcces = '',
+    this.delegatedToken = '',
+    this.onExitDelegated,
   });
 
   final String codiClasse;
   final String alumneId;
   final String alumneEtiqueta;
   final String codiAcces;
+  final String delegatedToken;
+  final Future<void> Function()? onExitDelegated;
 
   @override
   State<PassaportPage> createState() => _PassaportPageState();
@@ -39,6 +44,9 @@ class _PassaportPageState extends State<PassaportPage> {
   String _cerca = '';
 
   String get _codiStorage {
+    if (widget.delegatedToken.isNotEmpty) {
+      return 'delegated:${widget.alumneId}';
+    }
     if (widget.codiAcces.isNotEmpty) {
       return widget.codiAcces;
     }
@@ -118,6 +126,32 @@ class _PassaportPageState extends State<PassaportPage> {
   }
 
   Future<void> _carregarLlibres() async {
+    if (widget.delegatedToken.isNotEmpty) {
+      try {
+        final remote = await OdooApiService().carregarPassaport(
+          token: widget.delegatedToken,
+          appUid: widget.alumneId,
+        );
+        await LlibresStorageService.guardarLlibres(
+          codiClasse: _codiStorage,
+          llibres: remote,
+        );
+        if (!mounted) return;
+        setState(() {
+          _llibres
+            ..clear()
+            ..addAll(remote);
+          _carregant = false;
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _carregant = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('La sessió d’assistència ha caducat.')),
+        );
+      }
+      return;
+    }
     final llibresClasse = await LlibresStorageService.carregarLlibres(
       _codiStorage,
     );
@@ -168,7 +202,25 @@ class _PassaportPageState extends State<PassaportPage> {
     await LlibresStorageService.guardarLlibres(
       codiClasse: _codiStorage,
       llibres: _llibres,
+      sincronitzar: widget.delegatedToken.isEmpty,
     );
+
+    if (widget.delegatedToken.isNotEmpty) {
+      final result = await OdooApiService().sincronitzarLectures(
+        token: widget.delegatedToken,
+        appUid: widget.alumneId,
+        lectures: _llibres,
+      );
+      _llibres
+        ..clear()
+        ..addAll(result.lectures);
+      await LlibresStorageService.guardarLlibres(
+        codiClasse: _codiStorage,
+        llibres: _llibres,
+        sincronitzar: false,
+      );
+      return;
+    }
 
     final llibresPersonals =
         await PassaportPersonalStorageService.carregarLlibres();
@@ -339,10 +391,16 @@ class _PassaportPageState extends State<PassaportPage> {
   }
 
   Future<void> _sincronitzarLectures() async {
-    final sincronitzades = await LlibresStorageService.sincronitzarLectures(
-      codiClasse: _codiStorage,
-      llibres: _llibres,
-    );
+    final sincronitzades = widget.delegatedToken.isNotEmpty
+        ? (await OdooApiService().sincronitzarLectures(
+            token: widget.delegatedToken,
+            appUid: widget.alumneId,
+            lectures: _llibres,
+          )).lectures
+        : await LlibresStorageService.sincronitzarLectures(
+            codiClasse: _codiStorage,
+            llibres: _llibres,
+          );
 
     if (!mounted) return;
 
@@ -368,6 +426,10 @@ class _PassaportPageState extends State<PassaportPage> {
   }
 
   Future<void> _tancarSessioAlumne() async {
+    if (widget.onExitDelegated != null) {
+      await widget.onExitDelegated!();
+      return;
+    }
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (context) {
@@ -419,6 +481,8 @@ class _PassaportPageState extends State<PassaportPage> {
         builder: (_) => AlumneReptesPage(
           codiClasse: widget.codiClasse,
           llibres: List<Llibre>.from(_llibres),
+          delegatedToken: widget.delegatedToken,
+          delegatedStudentId: widget.alumneId,
         ),
       ),
     );
