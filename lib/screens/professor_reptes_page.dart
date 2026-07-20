@@ -1986,7 +1986,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
                 ),
               DropdownButton<int>(
                 value: _bingoRows,
-                items: [2, 3, 4, 5, 6]
+                items: [if (_bingoRows == 1) 1, 2, 3, 4, 5, 6]
                     .map(
                       (v) =>
                           DropdownMenuItem(value: v, child: Text('$v files')),
@@ -1998,7 +1998,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
               ),
               DropdownButton<int>(
                 value: _bingoColumns,
-                items: [2, 3, 4, 5, 6]
+                items: [if (_bingoColumns == 1) 1, 2, 3, 4, 5, 6]
                     .map(
                       (v) => DropdownMenuItem(
                         value: v,
