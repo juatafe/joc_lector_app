@@ -641,8 +641,10 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
   String _bingoFullAwardMode = 'all';
   String _bingoLineScope = 'class';
   String _bingoFullScope = 'class';
-  final _bingoLinePointsController = TextEditingController(text: '25');
-  final _bingoFullPointsController = TextEditingController(text: '100');
+  final _bingoLinePointsController = TextEditingController();
+  final _bingoFullPointsController = TextEditingController();
+  final _wizardScrollController = ScrollController();
+  final Map<int, String> _bingoErrors = {};
   String _condicioPeriode = ModeCompletatRepte.periodeLecturaRevisada;
   String _modeColleccio = ModeCompletatRepte.totes;
   String _modeLecturesConcretes = ModeCompletatRepte.totes;
@@ -669,6 +671,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     _evidenciaPersonalitzadaController.dispose();
     _bingoLinePointsController.dispose();
     _bingoFullPointsController.dispose();
+    _wizardScrollController.dispose();
     for (final fita in _fitesGimcana) {
       fita.dispose();
     }
@@ -704,8 +707,12 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     _bingoFullAwardMode = inicial.bingoFullAwardMode;
     _bingoLineScope = inicial.bingoLineScope;
     _bingoFullScope = inicial.bingoFullScope;
-    _bingoLinePointsController.text = inicial.bingoLinePoints.toString();
-    _bingoFullPointsController.text = inicial.bingoFullPoints.toString();
+    _bingoLinePointsController.text = inicial.bingoLinePoints > 0
+        ? inicial.bingoLinePoints.toString()
+        : '';
+    _bingoFullPointsController.text = inicial.bingoFullPoints > 0
+        ? inicial.bingoFullPoints.toString()
+        : '';
     _llibresObjectiu.addAll(
       inicial.llibresObjectiu.map(
         (llibre) => LlibreCataleg(
@@ -1200,11 +1207,12 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
 
   String? _validarBingo() {
     if (_tipusSeleccionat != TipusRepte.bingo) return null;
+    _bingoErrors.clear();
     for (var i = 0; i < _bingoControllers.length; i++) {
       final tipus = _bingoTipus[i];
       final valor = _bingoControllers[i].text.trim();
       if (tipus == 'book' && _bingoLlibres[i].isEmpty) {
-        return 'Casella ${i + 1}: cal triar un llibre.';
+        _bingoErrors[i] = 'Selecciona un llibre.';
       }
       if ([
             'genre',
@@ -1214,21 +1222,21 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
             'free',
           ].contains(tipus) &&
           valor.isEmpty) {
-        return 'Casella ${i + 1}: falta configurar ${_etiquetaTipus(tipus).toLowerCase()}.';
+        _bingoErrors[i] = switch (tipus) {
+          'genre' => 'Selecciona un gènere.',
+          'author' => 'Indica l’autor o autora.',
+          'language' => 'Selecciona un idioma.',
+          'recommendation' => 'Selecciona un tipus de recomanació.',
+          _ => 'Escriu la condició.',
+        };
       }
       if (tipus == 'min_pages' && ((int.tryParse(valor) ?? 0) < 1)) {
-        return 'Casella ${i + 1}: el mínim de pàgines ha de ser un enter positiu.';
+        _bingoErrors[i] = 'Introduïx un nombre mínim de pàgines vàlid.';
       }
     }
-    if (_bingoLineEnabled &&
-        (int.tryParse(_bingoLinePointsController.text) ?? 0) <= 0) {
-      return 'El premi de línia ha de tindre punts positius.';
-    }
-    if (_bingoFullEnabled &&
-        (int.tryParse(_bingoFullPointsController.text) ?? 0) <= 0) {
-      return 'El premi de cartó complet ha de tindre punts positius.';
-    }
-    return null;
+    return _bingoErrors.isEmpty
+        ? null
+        : 'Hi ha ${_bingoErrors.length} caselles pendents de configurar.';
   }
 
   String _etiquetaTipus(String tipus) =>
@@ -1302,8 +1310,10 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
                   ),
                 )
                 .toList(),
-        onChanged: (value) =>
-            setState(() => _bingoTipus[index] = value ?? 'free'),
+        onChanged: (value) => setState(() {
+          _bingoTipus[index] = value ?? 'free';
+          _bingoErrors.remove(index);
+        }),
       ),
       const SizedBox(height: 6),
     ];
@@ -1420,6 +1430,9 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
         const Text('El llibre anterior no s’enviarà amb esta condició.'),
       );
     }
+    if (_bingoErrors[index] case final error?) {
+      widgets.add(Text(error, style: const TextStyle(color: Colors.red)));
+    }
     return widgets;
   }
 
@@ -1428,19 +1441,21 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     required String scope,
     required TextEditingController points,
   }) {
-    final value = int.tryParse(points.text) ?? 0;
+    final value = int.tryParse(points.text);
+    final reward = value == null ? 'la recompensa oficial' : '$value punts';
     if (mode == 'all') {
-      return 'Totes les persones que completen esta fita rebran $value punts.';
+      return 'Totes les persones que completen esta fita obtindran $reward.';
     }
     if (scope == 'centre') {
-      return 'Només la primera persona de tot el centre que complete esta fita rebrà $value punts.';
+      return 'Només la primera persona de tot el centre que complete esta fita obtindrà $reward. '
+          'Competirà amb l’alumnat de totes les classes participants del centre.';
     }
     if (scope == 'challenge') {
       return 'Només la primera persona de tota la comunitat Joc Lector que complete esta fita '
-          'rebrà $value punts. El premi es resoldrà al servidor segons la validació.';
+          'obtindrà $reward. Este repte serà accessible per alumnat d’altres centres.';
     }
-    return 'La primera persona de cada classe que complete esta fita rebrà $value punts. '
-        'Cada classe tindrà el seu propi premi.';
+    return 'La primera persona de cada classe que complete esta fita obtindrà $reward. '
+        'Cada classe tindrà un guanyador independent.';
   }
 
   String get _modeCompletatSeleccionat {
@@ -1583,6 +1598,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
         child: SizedBox(
           width: 520,
           child: SingleChildScrollView(
+            controller: _wizardScrollController,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1636,8 +1652,31 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     if (_pasActual == 1 && !_formKey.currentState!.validate()) {
       return;
     }
+    if (_pasActual == 2) {
+      final error = _validarBingo();
+      if (error != null) {
+        setState(() {});
+        final first = _bingoErrors.keys.reduce((a, b) => a < b ? a : b);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!_wizardScrollController.hasClients) return;
+          final ratio = first / _bingoControllers.length;
+          _wizardScrollController.animateTo(
+            _wizardScrollController.position.maxScrollExtent * ratio,
+            duration: const Duration(milliseconds: 350),
+            curve: Curves.easeOut,
+          );
+        });
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error)));
+        return;
+      }
+    }
 
-    setState(() => _pasActual++);
+    setState(() {
+      _pasActual++;
+      if (_wizardScrollController.hasClients) _wizardScrollController.jumpTo(0);
+    });
   }
 
   Widget _contingutPas() {
@@ -1719,24 +1758,36 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
           ),
         ),
         const SizedBox(height: 12),
-        TextFormField(
-          controller: _puntsController,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Punts del repte',
-            border: OutlineInputBorder(),
-            prefixIcon: Icon(Icons.stars_rounded),
+        if (_tipusSeleccionat == TipusRepte.bingo)
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.verified_rounded),
+              title: Text('Recompensa oficial'),
+              subtitle: Text(
+                'Odoo calcularà els punts segons la mida, la fita, la modalitat '
+                'i l’àmbit. El professorat no pot alterar els rànquings.',
+              ),
+            ),
+          )
+        else
+          TextFormField(
+            controller: _puntsController,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Punts històrics del repte',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.stars_rounded),
+            ),
+            validator: (value) {
+              final text = value?.trim() ?? '';
+              if (text.isEmpty) return null;
+              final punts = int.tryParse(text);
+              if (punts == null || punts < 0) {
+                return 'Cal indicar punts vàlids.';
+              }
+              return null;
+            },
           ),
-          validator: (value) {
-            final text = value?.trim() ?? '';
-            if (text.isEmpty) return null;
-            final punts = int.tryParse(text);
-            if (punts == null || punts < 0) {
-              return 'Cal indicar punts vàlids.';
-            }
-            return null;
-          },
-        ),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -1823,7 +1874,12 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
         _resumFila(AppTexts.repteDescripcioFinal, _descripcioFinalRepte),
         if (dates.isNotEmpty) _resumFila('Dates', dates),
         _resumFila(AppTexts.objectiuRepte, objectiu),
-        _resumFila('Punts', _puntsController.text.trim()),
+        _resumFila(
+          'Recompensa',
+          _tipusSeleccionat == TipusRepte.bingo
+              ? 'Punts oficials calculats per Odoo'
+              : '${_puntsController.text.trim()} punts històrics',
+        ),
         ..._resumConfiguracio(),
       ],
     );
@@ -2294,7 +2350,10 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
                     color: JocColors.card,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: JocColors.green.withValues(alpha: 0.22),
+                      color: _bingoErrors.containsKey(index)
+                          ? Colors.red
+                          : JocColors.green.withValues(alpha: 0.22),
+                      width: _bingoErrors.containsKey(index) ? 2 : 1,
                     ),
                   ),
                   child: Padding(
@@ -2317,12 +2376,13 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
             title: const Text('Premi per completar una línia'),
           ),
           if (_bingoLineEnabled) ...[
-            TextFormField(
-              controller: _bingoLinePointsController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Punts',
-                border: OutlineInputBorder(),
+            ListTile(
+              leading: const Icon(Icons.stars_rounded),
+              title: const Text('Recompensa oficial'),
+              subtitle: Text(
+                _bingoLinePointsController.text.isEmpty
+                    ? 'Calculada per Odoo en guardar'
+                    : '${_bingoLinePointsController.text} punts lectors · tarifa Odoo',
               ),
             ),
             DropdownButtonFormField<String>(
@@ -2398,12 +2458,13 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
             title: const Text('Premi per completar tot el cartó'),
           ),
           if (_bingoFullEnabled) ...[
-            TextFormField(
-              controller: _bingoFullPointsController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Punts',
-                border: OutlineInputBorder(),
+            ListTile(
+              leading: const Icon(Icons.stars_rounded),
+              title: const Text('Recompensa oficial'),
+              subtitle: Text(
+                _bingoFullPointsController.text.isEmpty
+                    ? 'Calculada per Odoo en guardar'
+                    : '${_bingoFullPointsController.text} punts lectors · tarifa Odoo',
               ),
             ),
             DropdownButtonFormField<String>(

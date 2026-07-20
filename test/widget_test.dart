@@ -265,6 +265,28 @@ void main() {
     expect(repte.bingoFullAwardMode, 'all');
   });
 
+  test('Llibre concret i condició lliure bloquegen si estan incomplets', () {
+    const senseLlibre = BingoCasellaRepte(
+      id: '1',
+      titol: 'Llibre',
+      tipusCondicio: 'book',
+    );
+    const lliureBuida = BingoCasellaRepte(
+      id: '2',
+      titol: 'Lliure',
+      tipusCondicio: 'free',
+    );
+    const lliureCompleta = BingoCasellaRepte(
+      id: '3',
+      titol: 'Lliure',
+      tipusCondicio: 'free',
+      valorCondicio: 'Llig un llibre ambientat en un altre país.',
+    );
+    expect(senseLlibre.configurada, isFalse);
+    expect(lliureBuida.configurada, isFalse);
+    expect(lliureCompleta.configurada, isTrue);
+  });
+
   testWidgets('L\'app mostra el selector de rols', (WidgetTester tester) async {
     await tester.pumpWidget(const JocLectorApp());
 

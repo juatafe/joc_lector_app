@@ -246,6 +246,29 @@ class BingoCasellaRepte {
   final String valorCondicio;
   final bool obligatoria;
 
+  String? get configurationError {
+    final value = valorCondicio.trim();
+    if (tipusCondicio == 'book' && llibres.isEmpty) {
+      return 'Selecciona un llibre.';
+    }
+    if (tipusCondicio == 'min_pages' && (int.tryParse(value) ?? 0) < 1) {
+      return 'Introduïx un nombre mínim de pàgines vàlid.';
+    }
+    if ([
+          'genre',
+          'author',
+          'language',
+          'recommendation',
+          'free',
+        ].contains(tipusCondicio) &&
+        value.isEmpty) {
+      return 'Falta configurar la condició.';
+    }
+    return null;
+  }
+
+  bool get configurada => configurationError == null;
+
   BingoCasellaRepte copyWith({
     String? id,
     String? titol,
