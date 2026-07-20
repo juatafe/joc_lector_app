@@ -337,7 +337,7 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                     final detalls = [
                       edicio.editorial,
                       edicio.anyPublicacio,
-                      edicio.idioma.toUpperCase(),
+                      ResultatLlibrePublic.etiquetaIdioma(edicio.idioma),
                       if (edicio.isbn.isNotEmpty) 'ISBN ${edicio.isbn}',
                       edicio.creatPer,
                     ].where((text) => text.trim().isNotEmpty).join(' · ');
@@ -769,13 +769,52 @@ class _TargetaResultatPublic extends StatelessWidget {
   final VoidCallback onAfegir;
   final VoidCallback? onVoreEdicions;
 
+  void _ampliarPortada(BuildContext context, LlibreCataleg llibre) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => Dialog(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480, maxHeight: 680),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Image.network(
+                    llibre.portadaUrl,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) =>
+                        const Text('No s’ha pogut carregar la portada.'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  llibre.titol,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Tancar'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final llibre = resultat.millorEdicio;
     final bibliografia = [
       llibre.editorial,
       llibre.anyPublicacio,
-      llibre.idioma.toUpperCase(),
+      ResultatLlibrePublic.etiquetaIdioma(llibre.idioma),
       if (llibre.isbn.isNotEmpty) 'ISBN ${llibre.isbn}',
     ].where((text) => text.trim().isNotEmpty).join(' · ');
     final fonts = resultat.fonts.isEmpty
@@ -796,14 +835,21 @@ class _TargetaResultatPublic extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (llibre.portadaUrl.isNotEmpty)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.network(
-                  llibre.portadaUrl,
-                  width: 54,
-                  height: 78,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              Tooltip(
+                message: 'Ampliar portada',
+                child: InkWell(
+                  onTap: () => _ampliarPortada(context, llibre),
+                  borderRadius: BorderRadius.circular(8),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(
+                      llibre.portadaUrl,
+                      width: 54,
+                      height: 78,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
                 ),
               )
             else

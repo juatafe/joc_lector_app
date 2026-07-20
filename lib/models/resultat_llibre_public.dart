@@ -15,6 +15,28 @@ class ResultatLlibrePublic {
 
   int get totalEdicions => edicions.length;
 
+  static String etiquetaIdioma(String codi) {
+    switch (codi.trim().toLowerCase()) {
+      case 'val':
+        return 'Valencià';
+      case 'ca':
+      case 'cat':
+        return 'Català';
+      case 'es':
+      case 'spa':
+        return 'Castellà';
+      case 'fr':
+      case 'fra':
+      case 'fre':
+        return 'Francés';
+      case 'en':
+      case 'eng':
+        return 'Anglés';
+      default:
+        return codi.trim().isEmpty ? '' : codi.trim().toUpperCase();
+    }
+  }
+
   factory ResultatLlibrePublic.fromJson(Map<String, dynamic> json) {
     final rawEdicions = json['editions'];
     final edicions = rawEdicions is List
@@ -90,7 +112,7 @@ class ResultatLlibrePublic {
     final language = _preferit(value).toLowerCase();
     const aliases = {
       'cat': 'ca',
-      'val': 'ca',
+      'val': 'val',
       'spa': 'es',
       'fra': 'fr',
       'fre': 'fr',

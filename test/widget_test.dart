@@ -169,6 +169,13 @@ void main() {
     },
   );
 
+  test('Les llengües es mostren amb etiquetes diferenciades', () {
+    expect(ResultatLlibrePublic.etiquetaIdioma('val'), 'Valencià');
+    expect(ResultatLlibrePublic.etiquetaIdioma('ca'), 'Català');
+    expect(ResultatLlibrePublic.etiquetaIdioma('es'), 'Castellà');
+    expect(ResultatLlibrePublic.etiquetaIdioma('fr'), 'Francés');
+  });
+
   testWidgets('L\'app mostra el selector de rols', (WidgetTester tester) async {
     await tester.pumpWidget(const JocLectorApp());
 
