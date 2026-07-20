@@ -46,14 +46,17 @@ class CatalegLlibresService {
     await prefs.setString(_key, rawData);
   }
 
-  static Future<List<LlibreCataleg>> sincronitzarCatalegOdoo() async {
-    final locals = await carregarCataleg();
-    final remots = await OdooApiService().carregarCataleg();
-    final fusionats = fusionarCataleg(base: locals, entrants: remots);
+  static Future<List<LlibreCataleg>> sincronitzarCatalegOdoo({
+    Future<List<LlibreCataleg>> Function()? carregarRemots,
+  }) async {
+    final remots = await (carregarRemots ?? OdooApiService().carregarCataleg)();
 
-    await guardarCataleg(fusionats);
+    // Odoo és la font de veritat: una resposta correcta, també si és buida,
+    // substituïx la còpia local. Si la petició falla, l'excepció permet que la
+    // pantalla conserve el fallback offline que ja tenia.
+    await guardarCataleg(remots);
 
-    return fusionats;
+    return remots;
   }
 
   static List<LlibreCataleg> fusionarCataleg({

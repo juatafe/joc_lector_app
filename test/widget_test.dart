@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:joc_lector/main.dart';
 import 'package:joc_lector/models/llibre.dart';
+import 'package:joc_lector/models/llibre_cataleg.dart';
+import 'package:joc_lector/services/cataleg_llibres_service.dart';
 import 'package:joc_lector/services/odoo_sync_service.dart';
 
 void main() {
@@ -94,6 +97,24 @@ void main() {
     expect(fusionats.single.serverId, '501');
     expect(fusionats.single.validacio, LlibreValidacio.pendent);
     expect(fusionats.single.syncStatus, LlibreSyncStatus.sincronitzat);
+  });
+
+  test('El cataleg remot buit elimina la copia local antiga', () async {
+    SharedPreferences.setMockInitialValues({});
+    const llibreAntic = LlibreCataleg(
+      id: '42',
+      titol: 'Llibre eliminat en Odoo',
+      autor: 'Autoria',
+      pagines: 100,
+    );
+    await CatalegLlibresService.guardarCataleg([llibreAntic]);
+
+    final sincronitzats = await CatalegLlibresService.sincronitzarCatalegOdoo(
+      carregarRemots: () async => const [],
+    );
+
+    expect(sincronitzats, isEmpty);
+    expect(await CatalegLlibresService.carregarCataleg(), isEmpty);
   });
 
   testWidgets('L\'app mostra el selector de rols', (WidgetTester tester) async {
