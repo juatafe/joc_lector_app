@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:joc_lector/main.dart';
+import 'package:joc_lector/i18n/app_texts.dart';
 import 'package:joc_lector/models/llibre.dart';
 import 'package:joc_lector/models/llibre_cataleg.dart';
 import 'package:joc_lector/models/resultat_llibre_public.dart';
@@ -285,6 +288,37 @@ void main() {
     expect(senseLlibre.configurada, isFalse);
     expect(lliureBuida.configurada, isFalse);
     expect(lliureCompleta.configurada, isTrue);
+  });
+
+  test('Els textos visibles no mostren terminologia tècnica ni cobrar', () {
+    final visibleFiles = [
+      'lib/i18n/app_texts.dart',
+      'lib/screens/professor_reptes_page.dart',
+      'lib/screens/privacy_policy_page.dart',
+      'lib/screens/professor_validacions_page.dart',
+      'lib/screens/estat_connexio_page.dart',
+    ];
+    final visibleText = visibleFiles
+        .map((path) => File(path).readAsStringSync())
+        .join('\n');
+
+    expect(
+      RegExp(
+        r'Calculad[ao] per Odoo|tarifa Odoo|Odoo comptarà|Error d.Odoo|contra un backend',
+        caseSensitive: false,
+      ).hasMatch(visibleText),
+      isFalse,
+    );
+    expect(
+      RegExp(
+        r'\bcobr(ar|a|at|ada|ats|ades)\b',
+        caseSensitive: false,
+      ).hasMatch(visibleText),
+      isFalse,
+    );
+    expect(AppTexts.recompensaClasse, contains('persona guanyadora'));
+    expect(AppTexts.recompensaCentre, contains('tot el centre'));
+    expect(AppTexts.recompensaComunitat, contains('comunitat Joc Lector'));
   });
 
   testWidgets('L\'app mostra el selector de rols', (WidgetTester tester) async {

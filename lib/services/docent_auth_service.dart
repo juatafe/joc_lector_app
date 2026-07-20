@@ -184,7 +184,9 @@ class DocentAuthService {
 
     if (rawClasse == null) {
       _ensureOk(data);
-      throw const ApiClientException('El servidor no ha retornat la classe.');
+      throw const ApiClientException(
+        'No s’ha pogut recuperar la classe. Torna-ho a provar.',
+      );
     }
 
     final classe = ClasseLectora.fromJson(rawClasse);
@@ -319,13 +321,13 @@ class DocentAuthService {
     if (lastError != null &&
         (lastError.statusCode == 404 || lastError.statusCode == 405)) {
       throw const ApiClientException(
-        'El servidor encara no té activat l’enviament de codis docents.',
+        'L’enviament de codis docents estarà disponible pròximament.',
       );
     }
 
     throw lastError ??
         const ApiClientException(
-          'El servidor encara no té activat l’enviament de codis docents.',
+          'L’enviament de codis docents estarà disponible pròximament.',
         );
   }
 

@@ -213,7 +213,7 @@ class _ProfessorValidacionsPageState extends State<ProfessorValidacionsPage> {
       SnackBar(
         content: Text(
           hiHaAcceptades
-              ? 'Revisió guardada. Odoo pot avançar o completar reptes amb les lectures acceptades.'
+              ? 'Revisió guardada. Joc Lector actualitzarà els reptes amb les lectures acceptades.'
               : 'Revisió guardada en ${info.classe.nom}.',
         ),
       ),

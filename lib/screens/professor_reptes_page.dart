@@ -1444,18 +1444,25 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     final value = int.tryParse(points.text);
     final reward = value == null ? 'la recompensa oficial' : '$value punts';
     if (mode == 'all') {
-      return 'Totes les persones que completen esta fita obtindran $reward.';
+      return value == null
+          ? AppTexts.recompensaTotes
+          : 'Totes les persones que completen esta fita rebran $reward.';
     }
     if (scope == 'centre') {
-      return 'Només la primera persona de tot el centre que complete esta fita obtindrà $reward. '
-          'Competirà amb l’alumnat de totes les classes participants del centre.';
+      return value == null
+          ? AppTexts.recompensaCentre
+          : 'Només la primera persona de tot el centre que complete esta fita rebrà $reward.';
     }
     if (scope == 'challenge') {
-      return 'Només la primera persona de tota la comunitat Joc Lector que complete esta fita '
-          'obtindrà $reward. Este repte serà accessible per alumnat d’altres centres.';
+      return value == null
+          ? '${AppTexts.recompensaComunitat} ${AppTexts.repteComunitariAvis}'
+          : 'Només la primera persona de tota la comunitat Joc Lector que complete esta fita '
+                'rebrà $reward. ${AppTexts.repteComunitariAvis}';
     }
-    return 'La primera persona de cada classe que complete esta fita obtindrà $reward. '
-        'Cada classe tindrà un guanyador independent.';
+    return value == null
+        ? AppTexts.recompensaClasse
+        : 'La primera persona de cada classe que complete esta fita rebrà $reward. '
+              'Cada classe tindrà una persona guanyadora independent.';
   }
 
   String get _modeCompletatSeleccionat {
@@ -1764,8 +1771,8 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
               leading: Icon(Icons.verified_rounded),
               title: Text('Recompensa oficial'),
               subtitle: Text(
-                'Odoo calcularà els punts segons la mida, la fita, la modalitat '
-                'i l’àmbit. El professorat no pot alterar els rànquings.',
+                'Joc Lector calcularà els punts automàticament segons la mida, '
+                'la fita, la modalitat i l’àmbit.',
               ),
             ),
           )
@@ -1877,7 +1884,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
         _resumFila(
           'Recompensa',
           _tipusSeleccionat == TipusRepte.bingo
-              ? 'Punts oficials calculats per Odoo'
+              ? 'Punts oficials calculats per Joc Lector'
               : '${_puntsController.text.trim()} punts històrics',
         ),
         ..._resumConfiguracio(),
@@ -2129,7 +2136,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
             ),
           const SizedBox(height: 8),
           _textAjuda(
-            'Selecciona un o més llibres del catàleg. Odoo comptarà les lectures acceptades d’estos llibres.',
+            'Selecciona un o més llibres del catàleg. Joc Lector comptarà les lectures acceptades d’estos llibres.',
           ),
           const SizedBox(height: 12),
           _textAjuda(_descripcioAutomaticaRepte),
@@ -2373,7 +2380,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
           SwitchListTile(
             value: _bingoLineEnabled,
             onChanged: (v) => setState(() => _bingoLineEnabled = v),
-            title: const Text('Premi per completar una línia'),
+            title: const Text('Recompensa per completar una línia'),
           ),
           if (_bingoLineEnabled) ...[
             ListTile(
@@ -2381,8 +2388,8 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
               title: const Text('Recompensa oficial'),
               subtitle: Text(
                 _bingoLinePointsController.text.isEmpty
-                    ? 'Calculada per Odoo en guardar'
-                    : '${_bingoLinePointsController.text} punts lectors · tarifa Odoo',
+                    ? AppTexts.recompensaCalculAutomatic
+                    : '${_bingoLinePointsController.text} punts lectors · recompensa oficial',
               ),
             ),
             DropdownButtonFormField<String>(
@@ -2455,7 +2462,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
           SwitchListTile(
             value: _bingoFullEnabled,
             onChanged: (v) => setState(() => _bingoFullEnabled = v),
-            title: const Text('Premi per completar tot el cartó'),
+            title: const Text('Recompensa per completar tot el cartó'),
           ),
           if (_bingoFullEnabled) ...[
             ListTile(
@@ -2463,8 +2470,8 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
               title: const Text('Recompensa oficial'),
               subtitle: Text(
                 _bingoFullPointsController.text.isEmpty
-                    ? 'Calculada per Odoo en guardar'
-                    : '${_bingoFullPointsController.text} punts lectors · tarifa Odoo',
+                    ? AppTexts.recompensaCalculAutomatic
+                    : '${_bingoFullPointsController.text} punts lectors · recompensa oficial',
               ),
             ),
             DropdownButtonFormField<String>(
@@ -2516,9 +2523,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
             ),
           ],
           const SizedBox(height: 8),
-          const Text(
-            "Els premis competitius s'adjudiquen al servidor i cada fita només es cobra una vegada.",
-          ),
+          const Text(AppTexts.recompensaAssignacio),
         ];
       case TipusRepte.personalitzat:
         return [

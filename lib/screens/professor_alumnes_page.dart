@@ -240,7 +240,7 @@ $etiquetes
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Text(
-                              'Esta classe no té codis guardats al servidor.',
+                              'Esta classe encara no té codis disponibles en Joc Lector.',
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 16),

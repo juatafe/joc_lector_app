@@ -39,8 +39,10 @@ class _EstatConnexioPageState extends State<EstatConnexioPage> {
     if (comprovarServidor) {
       try {
         await OdooApiService().health();
-      } catch (error) {
-        await OdooBackendConfigService.marcarError(error.toString());
+      } catch (_) {
+        await OdooBackendConfigService.marcarError(
+          'No s’ha pogut comprovar la connexió amb Joc Lector.',
+        );
       }
     }
 

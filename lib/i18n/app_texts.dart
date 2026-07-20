@@ -1,4 +1,18 @@
 class AppTexts {
+  static const recompensaCalculAutomatic =
+      'Joc Lector calcularà els punts automàticament en guardar.';
+  static const recompensaAssignacio =
+      'Les recompenses competitives s’assignen automàticament. Cada fita només es premia una vegada dins de l’àmbit seleccionat.';
+  static const recompensaTotes =
+      'Totes les persones que completen esta fita rebran la recompensa oficial.';
+  static const recompensaClasse =
+      'La primera persona de cada classe que complete esta fita rebrà la recompensa oficial. Cada classe tindrà una persona guanyadora independent.';
+  static const recompensaCentre =
+      'Només la primera persona de tot el centre que complete esta fita rebrà la recompensa oficial.';
+  static const recompensaComunitat =
+      'Només la primera persona de tota la comunitat Joc Lector que complete esta fita rebrà la recompensa oficial.';
+  static const repteComunitariAvis =
+      'Este repte serà accessible per alumnat d’altres centres participants.';
   static const appName = 'Joc Lector';
 
   // Selector de rol
@@ -103,7 +117,7 @@ class AppTexts {
   static const importarPassaportAnteriorInfo =
       'Si ja vas usar Joc Lector en un altre centre, podràs recuperar el teu passaport indicant el codi d’importació anterior.';
   static const importarPassaportAnteriorPendent =
-      'La importació de passaports anteriors encara no està activada al servidor.';
+      'La importació de passaports anteriors estarà disponible pròximament.';
   static const importarPassaportCalSessio =
       'Primer entra amb l’usuari i el codi actuals. Després podràs importar el passaport anterior al nou accés.';
   static const centreImportacioLabel = 'Centre';
@@ -216,11 +230,11 @@ class AppTexts {
   // Connexió
   static const connexioTitle = 'Estat de connexió';
   static const connexioSubtitle =
-      'Comprova si l’app està treballant en local o contra un backend.';
+      'Comprova si l’app està treballant en mode local o connectada amb Joc Lector.';
   static const connexioModeActual = 'Mode actual';
   static const connexioModeLocal = 'Local/demo';
   static const connexioModeConnectat = 'Connectat';
-  static const connexioBackend = 'Backend';
+  static const connexioBackend = 'Connexió amb Joc Lector';
   static const connexioNoConfigurat = 'No configurat';
   static const connexioSessioDocent = 'Sessió docent';
   static const connexioSenseSessio = 'Sense sessió activa';
@@ -228,7 +242,7 @@ class AppTexts {
   static const estatConnexioSubtitle =
       'Informació sobre el mode de treball i la sessió docent.';
   static const modeDemoLocal = 'Demo local';
-  static const modeServidor = 'Connectat a servidor';
+  static const modeServidor = 'Connectat amb Joc Lector';
   static const backendNoConfigurat = 'No configurat';
   static const sessioDocent = 'Sessió docent';
   static const senseSessioActiva = 'Sense sessió activa';
@@ -236,8 +250,8 @@ class AppTexts {
   static const estatToken = 'Estat del token';
   static const tokenActiu = 'Actiu';
   static const tokenNoDisponible = 'No disponible';
-  static const connexioServidorActiu = 'Servidor actiu';
-  static const connexioServidorNoComprovat = 'Servidor no comprovat';
+  static const connexioServidorActiu = 'Connexió activa';
+  static const connexioServidorNoComprovat = 'Connexió no comprovada';
   static const connexioSessioActiva = 'Sessió iniciada';
   static const connexioSenseAccio =
       'L’app es connecta automàticament quan cal.';
@@ -255,11 +269,11 @@ class AppTexts {
       'Torna a enviar al teu correu el PDF amb els codis del grup';
   static const reenviarCredencialsEnviant = 'Enviant...';
   static const reenviarCredencialsEnviantSub =
-      'Esperant confirmació del servidor';
+      'Esperant confirmació de Joc Lector';
   static const credencialsReenviades =
       'Hem reenviat les credencials del grup al teu correu. Paciència, pot tardar uns minuts a arribar.';
   static const credencialsClasseLocal =
-      'Esta classe encara no està vinculada al servidor. Actualitza les classes o crea el grup en el servidor abans de reenviar el PDF.';
+      'Esta classe encara no està vinculada amb Joc Lector. Actualitza les classes o crea el grup abans de reenviar el PDF.';
 
   static const lectures = 'Lectures';
   static const lecturesRevisar = 'Lectures per revisar';
@@ -471,7 +485,7 @@ class AppTexts {
   static const centreAdminEmailProfessional = 'Email professional';
   static const centreAdminInvitacioEnviada = 'Invitació enviada correctament.';
   static const centreAdminInvitacioPendentServidor =
-      'Funció pendent d’activar al servidor.';
+      'Esta funció estarà disponible pròximament.';
   static const centreAdminProfessoratCentre = 'Professorat del centre';
   static const centreAdminProfessoratNoDisponible =
       'Encara no hi ha professorat vinculat o esta informació no està disponible.';
@@ -605,7 +619,7 @@ class AppTexts {
   static const catalegPortadaMassaGran =
       'La caràtula és massa gran. Usa una imatge de menys de 700 KB.';
   static const catalegPortadaPendentServidor =
-      'Les caràtules es pujaran quan el servidor estiga activat.';
+      'Les caràtules es pujaran quan la connexió amb Joc Lector estiga activa.';
   static const catalegActiu = 'Actiu';
   static const catalegInactiu = 'Inactiu';
   static const catalegFiltrePendents = 'Pendents de revisar';

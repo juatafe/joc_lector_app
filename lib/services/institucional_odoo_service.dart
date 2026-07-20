@@ -571,8 +571,7 @@ class InstitucionalOdooService {
     if (notifyTeacherAccessRequestEmail != null) {
       body['notify_teacher_access_request_email'] =
           notifyTeacherAccessRequestEmail;
-      body['notifyTeacherAccessRequestEmail'] =
-          notifyTeacherAccessRequestEmail;
+      body['notifyTeacherAccessRequestEmail'] = notifyTeacherAccessRequestEmail;
     }
     return _request(
       method: 'POST',
@@ -604,7 +603,7 @@ class InstitucionalOdooService {
     final base = ApiConfig.baseUrl.trim();
 
     if (base.isEmpty) {
-      throw const ApiClientException('No hi ha cap servidor configurat.');
+      throw const ApiClientException('No s’ha pogut connectar amb Joc Lector.');
     }
 
     final normalizedBase = base.endsWith('/')
@@ -635,7 +634,7 @@ class InstitucionalOdooService {
     final base = ApiConfig.baseUrl.trim();
 
     if (base.isEmpty) {
-      throw const ApiClientException('No hi ha cap servidor configurat.');
+      throw const ApiClientException('No s’ha pogut connectar amb Joc Lector.');
     }
 
     final normalizedBase = base.endsWith('/')
@@ -672,8 +671,12 @@ class InstitucionalOdooService {
       }
 
       final backendMessage = _extractErrorMessage(decoded, fallback: rawBody);
+      final technicalMessage = RegExp(
+        r'odoo|traceback|python|endpoint|exception|sql|http\s*\d+',
+        caseSensitive: false,
+      ).hasMatch(backendMessage);
 
-      if (backendMessage.isNotEmpty) {
+      if (backendMessage.isNotEmpty && !technicalMessage) {
         throw ApiClientException(
           backendMessage,
           statusCode: response.statusCode,
@@ -681,7 +684,7 @@ class InstitucionalOdooService {
       }
 
       throw const ApiClientException(
-        'No s\'ha pogut completar l\'operació amb el servidor.',
+        'No s’ha pogut completar l’operació. Torna-ho a provar.',
       );
     }
 

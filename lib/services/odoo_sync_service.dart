@@ -141,10 +141,14 @@ class OdooSyncService {
       await OdooBackendConfigService.marcarError('Temps d’espera esgotat.');
       return;
     } on ApiClientException {
-      await OdooBackendConfigService.marcarError('Error de connexió amb Odoo.');
+      await OdooBackendConfigService.marcarError(
+        'No s’ha pogut connectar amb Joc Lector.',
+      );
       return;
-    } catch (error) {
-      await OdooBackendConfigService.marcarError(error.toString());
+    } catch (_) {
+      await OdooBackendConfigService.marcarError(
+        'No s’ha pogut completar la sincronització. Torna-ho a provar.',
+      );
       return;
     }
   }

@@ -26,7 +26,7 @@ class PrivacyPolicyPage extends StatelessWidget {
             _PrivacySection(
               title: 'On està allotjada l’aplicació',
               content:
-                  'L’aplicació està allotjada en un servidor propi gestionat pel desenvolupador del projecte i utilitza Odoo com a sistema de gestió de dades.\n\nJoc Lector no substitueix les plataformes oficials del centre ni els sistemes institucionals de gestió acadèmica. És una eina complementària per al seguiment lector i la dinamització educativa.',
+                  'L’aplicació està allotjada en una infraestructura pròpia gestionada pel desenvolupador del projecte i utilitza un sistema segur de gestió de dades.\n\nJoc Lector no substitueix les plataformes oficials del centre ni els sistemes institucionals de gestió acadèmica. És una eina complementària per al seguiment lector i la dinamització educativa.',
             ),
             _PrivacySection(
               title: 'Per a què s’usen les dades',

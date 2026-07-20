@@ -12,7 +12,9 @@ class ApiClient {
     final base = ApiConfig.baseUrl.trim();
 
     if (base.isEmpty) {
-      throw const ApiClientException('No hi ha cap backend configurat.');
+      throw const ApiClientException(
+        'No s’ha pogut connectar amb Joc Lector. Comprova la connexió i torna-ho a provar.',
+      );
     }
 
     final normalizedBase = base.endsWith('/')
@@ -74,8 +76,7 @@ class ApiClient {
     } catch (_) {
       if (response.statusCode >= 200 && response.statusCode < 300) {
         throw ApiClientException(
-          'El servidor ha retornat una resposta no válida (HTTP ${response.statusCode}). '
-          'Possiblement l\'endpoint no existeix.',
+          'No s’ha pogut completar l’operació. Torna-ho a provar.',
           statusCode: response.statusCode,
         );
       }
@@ -84,7 +85,8 @@ class ApiClient {
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      var message = 'Error de connexió amb el servidor (HTTP ${response.statusCode}).';
+      var message =
+          'No s’ha pogut connectar amb Joc Lector. Comprova la connexió i torna-ho a provar.';
 
       if (decoded['message'] is String) {
         message = decoded['message'] as String;
