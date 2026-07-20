@@ -6,6 +6,8 @@ class AlumneClasse {
     required this.codiAcces,
     this.actiu = false,
     this.dataActivacio = '',
+    this.serverId = '',
+    this.matriculaId = '',
   });
 
   final int ordre;
@@ -14,6 +16,8 @@ class AlumneClasse {
   final String codiAcces;
   final bool actiu;
   final String dataActivacio;
+  final String serverId;
+  final String matriculaId;
 
   String get ordreText => ordre > 0 ? ordre.toString().padLeft(2, '0') : '';
 
@@ -46,6 +50,8 @@ class AlumneClasse {
     String? codiAcces,
     bool? actiu,
     String? dataActivacio,
+    String? serverId,
+    String? matriculaId,
   }) {
     return AlumneClasse(
       ordre: ordre ?? this.ordre,
@@ -54,6 +60,8 @@ class AlumneClasse {
       codiAcces: codiAcces ?? this.codiAcces,
       actiu: actiu ?? this.actiu,
       dataActivacio: dataActivacio ?? this.dataActivacio,
+      serverId: serverId ?? this.serverId,
+      matriculaId: matriculaId ?? this.matriculaId,
     );
   }
 
@@ -65,6 +73,8 @@ class AlumneClasse {
       'codiAcces': codiAcces,
       'actiu': actiu,
       'dataActivacio': dataActivacio,
+      'serverId': serverId,
+      'matriculaId': matriculaId,
     };
   }
 
@@ -94,6 +104,8 @@ class AlumneClasse {
       ),
       actiu: _readBool(json['actiu'] ?? json['active']),
       dataActivacio: _readString(json['dataActivacio'] ?? json['activatedAt']),
+      serverId: _readString(json['server_id'] ?? json['serverId']),
+      matriculaId: _readString(json['matricula_id'] ?? json['enrollment_id']),
     );
   }
 }

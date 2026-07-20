@@ -5,6 +5,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../models/classe_lectora.dart';
 import '../services/classes_storage_service.dart';
 import '../services/docent_auth_service.dart';
+import '../services/delegated_student_service.dart';
+import 'teacher_student_space_page.dart';
 
 class ProfessorAlumnesPage extends StatefulWidget {
   const ProfessorAlumnesPage({super.key, required this.classe});
@@ -49,16 +51,6 @@ class _ProfessorAlumnesPageState extends State<ProfessorAlumnesPage> {
     if (alumnes.isNotEmpty) {
       await ClassesStorageService.actualitzarClasse(_classe);
     }
-  }
-
-  Future<void> _copiarCodi(BuildContext context, AlumneClasse alumne) async {
-    await Clipboard.setData(ClipboardData(text: alumne.codiAcces));
-
-    if (!context.mounted) return;
-
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('Codi copiat: ${alumne.codiAcces}')));
   }
 
   Future<void> _copiarTots(BuildContext context) async {
@@ -174,6 +166,73 @@ $etiquetes
     );
   }
 
+  Future<void> _obrirEspaiLector(AlumneClasse alumne) async {
+    if (alumne.serverId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No s’ha pogut obrir l’espai lector.')),
+      );
+      return;
+    }
+    try {
+      final session = await const DelegatedStudentService().open(
+        alumne.serverId,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => TeacherStudentSpacePage(session: session),
+        ),
+      );
+      await _carregarAlumnesServidor();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No s’ha pogut obrir l’espai lector.')),
+      );
+    }
+  }
+
+  Future<void> _regenerarCodi(AlumneClasse alumne) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Regenerar el codi d’accés?'),
+        content: const Text('El codi anterior deixarà de funcionar.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel·lar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Regenerar codi'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || alumne.serverId.isEmpty) return;
+    try {
+      await const DelegatedStudentService().regenerateCode(
+        alumne.serverId,
+        reason: 'Regeneració sol·licitada des del llistat de classe',
+      );
+      await _carregarAlumnesServidor();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Codi regenerat correctament. El codi anterior ja no és vàlid.',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No s’ha pogut regenerar el codi.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final alumnes = _classe.alumnes;
@@ -267,17 +326,32 @@ $etiquetes
                                 child: Text(ordre),
                               ),
                               title: Text(alumne.usuariApp),
-                              subtitle: Text(
-                                '${alumne.etiqueta}\n${alumne.codiAcces}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              isThreeLine: true,
-                              trailing: IconButton(
-                                icon: const Icon(Icons.copy_rounded),
-                                onPressed: () => _copiarCodi(context, alumne),
-                                tooltip: 'Copiar codi',
+                              subtitle: Text(alumne.etiqueta),
+                              trailing: PopupMenuButton<String>(
+                                tooltip: 'Accions de l’alumne',
+                                onSelected: (value) {
+                                  if (value == 'space') {
+                                    _obrirEspaiLector(alumne);
+                                  } else if (value == 'credential') {
+                                    _mostrarCredencial(context, alumne);
+                                  } else if (value == 'regenerate') {
+                                    _regenerarCodi(alumne);
+                                  }
+                                },
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                    value: 'space',
+                                    child: Text('Vore espai lector'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'credential',
+                                    child: Text('Vore o imprimir credencial'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'regenerate',
+                                    child: Text('Regenerar codi d’accés'),
+                                  ),
+                                ],
                               ),
                             ),
                           );

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:joc_lector/main.dart';
 import 'package:joc_lector/i18n/app_texts.dart';
 import 'package:joc_lector/models/llibre.dart';
+import 'package:joc_lector/models/classe_lectora.dart';
 import 'package:joc_lector/models/llibre_cataleg.dart';
 import 'package:joc_lector/models/resultat_llibre_public.dart';
 import 'package:joc_lector/models/repte_lector.dart';
@@ -336,6 +337,40 @@ void main() {
     expect(source, contains("'val': 'valencià'"));
     expect(source, contains(r'Llig un llibre en $language.'));
     expect(source, contains("label: const Text('Enviar per correu')"));
+  });
+
+  test('L’alumnat conserva els identificadors segurs del servidor', () {
+    final alumne = AlumneClasse.fromJson({
+      'server_id': 42,
+      'matricula_id': 73,
+      'ordre': 1,
+      'idLlista': 'id01',
+      'animal': 'Koala Verd',
+      'codi_alumne': 'CODI1234',
+      'active': true,
+    });
+
+    expect(alumne.serverId, '42');
+    expect(alumne.matriculaId, '73');
+    expect(alumne.idLlista, 'id01');
+  });
+
+  test('La interfície separa espai lector, credencial i regeneració', () {
+    final listSource = File(
+      'lib/screens/professor_alumnes_page.dart',
+    ).readAsStringSync();
+    final spaceSource = File(
+      'lib/screens/teacher_student_space_page.dart',
+    ).readAsStringSync();
+
+    expect(listSource, contains('Vore espai lector'));
+    expect(listSource, contains('Vore o imprimir credencial'));
+    expect(listSource, contains('Regenerar codi d’accés'));
+    expect(spaceSource, contains('Mode de vista de l’alumne'));
+    expect(spaceSource, contains('Activar assistència'));
+    expect(spaceSource, contains('Eixir de l’espai lector'));
+    expect(spaceSource, contains('Els canvis quedaran registrats'));
+    expect(spaceSource, isNot(contains('concedir punts')));
   });
 
   testWidgets('L\'app mostra el selector de rols', (WidgetTester tester) async {
