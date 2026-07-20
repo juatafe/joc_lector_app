@@ -6,6 +6,7 @@ import '../i18n/app_texts.dart';
 import '../models/classe_lectora.dart';
 import '../models/llibre.dart';
 import '../models/llibre_cataleg.dart';
+import '../models/resultat_llibre_public.dart';
 import '../services/cataleg_llibres_service.dart';
 import '../services/passaport_personal_storage_service.dart';
 import '../theme/joc_colors.dart';
@@ -32,7 +33,7 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
   List<_LlibreCatalegInfo> _llibres = [];
   Set<String> _passaportIds = {};
   Set<String> _passaportTitolAutor = {};
-  List<LlibreCataleg> _resultatsExterns = [];
+  List<ResultatLlibrePublic> _resultatsExterns = [];
   bool _cercantExtern = false;
   String _errorExtern = '';
   Timer? _debounceTimer;
@@ -310,6 +311,65 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
     _carregarCataleg();
   }
 
+  Future<void> _voreEdicions(ResultatLlibrePublic resultat) async {
+    final seleccionada = await showModalBottomSheet<LlibreCataleg>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: FractionallySizedBox(
+          heightFactor: 0.82,
+          child: Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
+                child: Text(
+                  'Edicions disponibles',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                ),
+              ),
+              Expanded(
+                child: ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: resultat.edicions.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final edicio = resultat.edicions[index];
+                    final detalls = [
+                      edicio.editorial,
+                      edicio.anyPublicacio,
+                      edicio.idioma.toUpperCase(),
+                      if (edicio.isbn.isNotEmpty) 'ISBN ${edicio.isbn}',
+                      edicio.creatPer,
+                    ].where((text) => text.trim().isNotEmpty).join(' · ');
+                    return Card(
+                      child: ListTile(
+                        title: Text(
+                          edicio.titol,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          detalls,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: FilledButton(
+                          onPressed: () => Navigator.pop(context, edicio),
+                          child: const Text('Seleccionar'),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (seleccionada != null) await _afegirExtern(seleccionada);
+  }
+
   @override
   Widget build(BuildContext context) {
     final visibles = _llibres.where(_coincideix).toList();
@@ -431,9 +491,18 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                   Padding(
                     padding: const EdgeInsets.only(top: 28),
                     child: Center(
-                      child: Text(
-                        AppTexts.catalegSenseResultats,
-                        textAlign: TextAlign.center,
+                      child: Column(
+                        children: [
+                          const Text(
+                            'No hem trobat este llibre al catàleg.',
+                            textAlign: TextAlign.center,
+                          ),
+                          if (_resultatsExterns.isNotEmpty)
+                            const Text(
+                              'Pots afegir-lo des de les fonts públiques.',
+                              textAlign: TextAlign.center,
+                            ),
+                        ],
                       ),
                     ),
                   )
@@ -628,7 +697,7 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'Fonts públiques (${_resultatsExterns.length})',
+                          'Resultats en fonts públiques (${_resultatsExterns.length})',
                           style: TextStyle(
                             color: JocColors.darkGreen,
                             fontWeight: FontWeight.w700,
@@ -638,67 +707,169 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
                       ],
                     ),
                   ),
-                  ..._resultatsExterns.map(
-                    (extern) => Card(
-                      color: JocColors.card,
-                      elevation: 0,
-                      margin: const EdgeInsets.only(bottom: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        side: BorderSide(
-                          color: JocColors.green.withValues(alpha: 0.35),
-                        ),
-                      ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ),
-                        leading: CircleAvatar(
-                          backgroundColor: JocColors.green.withValues(
-                            alpha: 0.14,
-                          ),
-                          foregroundColor: JocColors.green,
-                          child: const Icon(Icons.language_rounded),
-                        ),
-                        title: Text(
-                          extern.titol,
-                          style: const TextStyle(
-                            color: JocColors.darkGreen,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (extern.autor.isNotEmpty)
-                                Text(
-                                  extern.pagines > 0
-                                      ? '${extern.autor} · ${extern.pagines} pàgines'
-                                      : extern.autor,
-                                ),
-                              if (extern.editorial.isNotEmpty)
-                                Text('Editorial: ${extern.editorial}'),
-                              if (extern.isbn.isNotEmpty)
-                                Text('ISBN: ${extern.isbn}'),
-                            ],
-                          ),
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.add_circle_outline_rounded),
-                          tooltip: 'Afegir al catàleg',
-                          onPressed: () => _afegirExtern(extern),
-                        ),
-                        onTap: () => _afegirExtern(extern),
+                  if (_resultatsExterns.any(
+                    (resultat) => resultat.coincidenciaPrincipal,
+                  ))
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        'Coincidències principals',
+                        style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
-                  ),
+                  ..._resultatsExterns
+                      .where((resultat) => resultat.coincidenciaPrincipal)
+                      .take(6)
+                      .map(
+                        (resultat) => _TargetaResultatPublic(
+                          resultat: resultat,
+                          onAfegir: () => _afegirExtern(resultat.millorEdicio),
+                          onVoreEdicions: resultat.totalEdicions > 1
+                              ? () => _voreEdicions(resultat)
+                              : null,
+                        ),
+                      ),
+                  if (_resultatsExterns.any(
+                    (resultat) => !resultat.coincidenciaPrincipal,
+                  ))
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: const Text('Altres llibres relacionats'),
+                      children: _resultatsExterns
+                          .where((resultat) => !resultat.coincidenciaPrincipal)
+                          .take(6)
+                          .map(
+                            (resultat) => _TargetaResultatPublic(
+                              resultat: resultat,
+                              onAfegir: () =>
+                                  _afegirExtern(resultat.millorEdicio),
+                              onVoreEdicions: resultat.totalEdicions > 1
+                                  ? () => _voreEdicions(resultat)
+                                  : null,
+                            ),
+                          )
+                          .toList(),
+                    ),
                 ],
                 const SizedBox(height: 24),
               ],
             ),
+    );
+  }
+}
+
+class _TargetaResultatPublic extends StatelessWidget {
+  const _TargetaResultatPublic({
+    required this.resultat,
+    required this.onAfegir,
+    this.onVoreEdicions,
+  });
+
+  final ResultatLlibrePublic resultat;
+  final VoidCallback onAfegir;
+  final VoidCallback? onVoreEdicions;
+
+  @override
+  Widget build(BuildContext context) {
+    final llibre = resultat.millorEdicio;
+    final bibliografia = [
+      llibre.editorial,
+      llibre.anyPublicacio,
+      llibre.idioma.toUpperCase(),
+      if (llibre.isbn.isNotEmpty) 'ISBN ${llibre.isbn}',
+    ].where((text) => text.trim().isNotEmpty).join(' · ');
+    final fonts = resultat.fonts.isEmpty
+        ? llibre.creatPer
+        : resultat.fonts.join(', ');
+
+    return Card(
+      color: JocColors.card,
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: JocColors.green.withValues(alpha: 0.35)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (llibre.portadaUrl.isNotEmpty)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  llibre.portadaUrl,
+                  width: 54,
+                  height: 78,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              )
+            else
+              const SizedBox(
+                width: 54,
+                height: 78,
+                child: Icon(Icons.menu_book_rounded),
+              ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    llibre.titol,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: JocColors.darkGreen,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (llibre.autor.isNotEmpty)
+                    Text(
+                      llibre.autor,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  if (resultat.totalEdicions > 1)
+                    Text('${resultat.totalEdicions} edicions disponibles'),
+                  if (bibliografia.isNotEmpty)
+                    Text(
+                      bibliografia,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  if (fonts.isNotEmpty)
+                    Text(
+                      'Font: $fonts',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: onAfegir,
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: const Text('Afegir al catàleg'),
+                      ),
+                      if (onVoreEdicions != null)
+                        TextButton(
+                          onPressed: onVoreEdicions,
+                          child: const Text('Vore edicions'),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

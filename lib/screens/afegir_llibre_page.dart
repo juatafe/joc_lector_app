@@ -91,7 +91,9 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
         final resultats = await CatalegLlibresService.buscarExtern(text);
         if (!mounted) return;
         setState(() {
-          _resultatsExterns = resultats;
+          _resultatsExterns = resultats
+              .map((resultat) => resultat.millorEdicio)
+              .toList();
           _cercantExtern = false;
           if (resultats.isEmpty) {
             _errorExtern = 'No s\'han trobat resultats en fonts públiques.';
@@ -276,7 +278,10 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
                     ),
                   ),
                 ],
-                if (!_cercantExtern && _resultatsExterns.isEmpty && _errorExtern.isNotEmpty && _cercaController.text.trim().length >= 2) ...[
+                if (!_cercantExtern &&
+                    _resultatsExterns.isEmpty &&
+                    _errorExtern.isNotEmpty &&
+                    _cercaController.text.trim().length >= 2) ...[
                   const SizedBox(height: 8),
                   Center(
                     child: Text(

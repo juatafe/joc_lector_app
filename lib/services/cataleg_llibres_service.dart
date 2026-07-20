@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/classe_lectora.dart';
 import '../models/llibre.dart';
 import '../models/llibre_cataleg.dart';
+import '../models/resultat_llibre_public.dart';
 import 'classes_storage_service.dart';
 import 'auth_storage_service.dart';
 import 'llibres_storage_service.dart';
@@ -122,7 +123,7 @@ class CatalegLlibresService {
     return resultats;
   }
 
-  static Future<List<LlibreCataleg>> buscarExtern(String text) async {
+  static Future<List<ResultatLlibrePublic>> buscarExtern(String text) async {
     final query = text.trim();
     if (query.isEmpty) {
       return [];
@@ -132,53 +133,14 @@ class CatalegLlibresService {
     final isLikelyIsbn = RegExp(r'^[\d\-Xx]{10,17}$').hasMatch(query);
 
     final rawResults = isLikelyIsbn
-        ? await api.buscarLlibresExterns(isbn: query, maxResults: 5)
-        : await api.buscarLlibresExterns(query: query, maxResults: 5);
+        ? await api.buscarLlibresExterns(isbn: query, maxResults: 10)
+        : await api.buscarLlibresExterns(query: query, maxResults: 20);
 
     if (rawResults.isEmpty) {
       return [];
     }
 
-    return rawResults.map((raw) {
-      final authors = raw['authors'];
-      final autor = authors is List && authors.isNotEmpty
-          ? authors.first.toString()
-          : '';
-
-      final pages = raw['pages'];
-      final pagines = pages is int ? pages : 0;
-
-      final year = raw['year'];
-      final anyPub = year?.toString() ?? '';
-
-      final subjects = raw['subjects'];
-      final etiquetes = subjects is List
-          ? subjects.map((s) => s.toString()).toList()
-          : <String>[];
-
-      return LlibreCataleg(
-        id: 'ext_${raw['source_id'] ?? raw['isbn13'] ?? DateTime.now().microsecondsSinceEpoch}',
-        titol: raw['title']?.toString() ?? '',
-        autor: autor,
-        pagines: pagines,
-        editorial: raw['publisher']?.toString() ?? '',
-        isbn:
-            raw['isbn13']?.toString() ??
-            (raw['isbn'] is List && (raw['isbn'] as List).isNotEmpty
-                ? raw['isbn'].first.toString()
-                : ''),
-        anyPublicacio: anyPub,
-        idioma: raw['language']?.toString() ?? '',
-        etiquetes: etiquetes,
-        sinopsi: raw['description']?.toString() ?? '',
-        portadaUrl: raw['cover_url']?.toString() ?? '',
-        pendentRevisio: false,
-        creatPer: 'extern',
-        dataCreacio: DateTime.now().toIso8601String(),
-        dataActualitzacio: DateTime.now().toIso8601String(),
-        actiu: true,
-      );
-    }).toList();
+    return rawResults.map(ResultatLlibrePublic.fromJson).toList();
   }
 
   static Future<LlibreCataleg?> buscarPerIsbn(String isbn) async {

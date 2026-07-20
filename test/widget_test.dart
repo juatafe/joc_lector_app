@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:joc_lector/main.dart';
 import 'package:joc_lector/models/llibre.dart';
 import 'package:joc_lector/models/llibre_cataleg.dart';
+import 'package:joc_lector/models/resultat_llibre_public.dart';
 import 'package:joc_lector/services/cataleg_llibres_service.dart';
 import 'package:joc_lector/services/odoo_sync_service.dart';
 
@@ -116,6 +117,57 @@ void main() {
     expect(sincronitzats, isEmpty);
     expect(await CatalegLlibresService.carregarCataleg(), isEmpty);
   });
+
+  test('Resultat públic limita editorials i normalitza autor', () {
+    final resultat = ResultatLlibrePublic.fromJson({
+      'title': 'El petit príncep',
+      'authors': ['Saint-Exupéry, Antoine de ('],
+      'publisher': List.generate(
+        200,
+        (index) => 'Editorial pública número $index',
+      ).join(', '),
+      'isbn': ['1234567890', '9788434210622'],
+      'language': ['cat', 'spa'],
+      'source': 'openlibrary_search',
+    });
+
+    expect(resultat.millorEdicio.editorial, 'Editorial pública número 0');
+    expect(resultat.millorEdicio.autor, 'Antoine de Saint-Exupéry');
+    expect(resultat.millorEdicio.isbn, '9788434210622');
+    expect(resultat.millorEdicio.idioma, 'ca');
+  });
+
+  test(
+    'Resultat públic conserva edicions agrupades i la catalana suggerida',
+    () {
+      final resultat = ResultatLlibrePublic.fromJson({
+        'title': 'El petit príncep',
+        'match_type': 'exact',
+        'editions': [
+          {
+            'title': 'Le petit prince',
+            'authors': ['Antoine de Saint-Exupéry'],
+            'language': 'fr',
+            'isbn13': '9782070612758',
+          },
+          {
+            'title': 'El petit príncep',
+            'authors': ['Antoine de Saint-Exupéry'],
+            'language': 'ca',
+            'publisher': 'Parramón',
+            'isbn13': '9788434210622',
+          },
+        ],
+        'language': 'ca',
+        'publisher': 'Parramón',
+        'isbn13': '9788434210622',
+      });
+
+      expect(resultat.coincidenciaPrincipal, isTrue);
+      expect(resultat.totalEdicions, 2);
+      expect(resultat.millorEdicio.idioma, 'ca');
+    },
+  );
 
   testWidgets('L\'app mostra el selector de rols', (WidgetTester tester) async {
     await tester.pumpWidget(const JocLectorApp());
