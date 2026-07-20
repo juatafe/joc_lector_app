@@ -115,6 +115,15 @@ class _ProfessorReptesPageState extends State<ProfessorReptesPage> {
 
     if (confirmar != true) return;
 
+    try {
+      await OdooApiService().eliminarRepteProfessor(repte.id);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$error')));
+      return;
+    }
     await ReptesStorageService.eliminarRepte(repte.id);
     await _carregarReptes();
 
@@ -124,13 +133,40 @@ class _ProfessorReptesPageState extends State<ProfessorReptesPage> {
     ).showSnackBar(const SnackBar(content: Text(AppTexts.repteEliminat)));
   }
 
-  Future<void> _toggleActiu(RepteLector repte) async {
-    final actualitzat = repte.copyWith(actiu: !repte.actiu);
+  Future<void> _canviarEstat(RepteLector repte, String status) async {
+    final actualitzat = repte.copyWith(status: status, actiu: true);
     try {
-      await OdooApiService().guardarRepteProfessor(actualitzat);
-    } catch (_) {}
-    await ReptesStorageService.actualitzarRepte(actualitzat);
+      final guardat = await OdooApiService().guardarRepteProfessor(actualitzat);
+      await ReptesStorageService.actualitzarRepte(guardat);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$error')));
+      return;
+    }
     await _carregarReptes();
+  }
+
+  Future<void> _editarRepte(RepteLector repte) async {
+    final resultat = await showDialog<RepteLector>(
+      context: context,
+      builder: (_) => _DialogCrearRepte(
+        codiClasse: widget.codiClasse,
+        generarId: _generarId,
+        inicial: repte,
+      ),
+    );
+    if (resultat == null) return;
+    try {
+      await OdooApiService().guardarRepteProfessor(resultat);
+      await _carregarReptes();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$error')));
+    }
   }
 
   Future<ClasseLectora?> _carregarClasse() async {
@@ -262,7 +298,8 @@ class _ProfessorReptesPageState extends State<ProfessorReptesPage> {
                 ..._reptes.map(
                   (repte) => _TarjaRepte(
                     repte: repte,
-                    onToggle: () => _toggleActiu(repte),
+                    onEdit: () => _editarRepte(repte),
+                    onStatus: (status) => _canviarEstat(repte, status),
                     onDelete: () => _eliminarRepte(repte),
                     calcularProgres: () async => repte.progres > 0
                         ? repte.progres
@@ -279,13 +316,15 @@ class _ProfessorReptesPageState extends State<ProfessorReptesPage> {
 class _TarjaRepte extends StatelessWidget {
   const _TarjaRepte({
     required this.repte,
-    required this.onToggle,
+    required this.onEdit,
+    required this.onStatus,
     required this.onDelete,
     required this.calcularProgres,
   });
 
   final RepteLector repte;
-  final VoidCallback onToggle;
+  final VoidCallback onEdit;
+  final ValueChanged<String> onStatus;
   final VoidCallback onDelete;
   final Future<int> Function() calcularProgres;
 
@@ -350,10 +389,46 @@ class _TarjaRepte extends StatelessWidget {
                     ],
                   ),
                 ),
-                Switch(
-                  value: repte.actiu,
-                  onChanged: (_) => onToggle(),
-                  activeThumbColor: JocColors.green,
+                Chip(
+                  label: Text(EstatRepte.label(repte.status)),
+                  visualDensity: VisualDensity.compact,
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Gestionar repte',
+                  onSelected: (value) {
+                    if (value == 'edit') {
+                      onEdit();
+                    } else if (value == 'delete') {
+                      onDelete();
+                    } else {
+                      onStatus(value);
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'edit',
+                      child: Text('Configurar repte'),
+                    ),
+                    if (repte.status != EstatRepte.publicat)
+                      const PopupMenuItem(
+                        value: EstatRepte.publicat,
+                        child: Text('Publicar'),
+                      ),
+                    if (repte.status == EstatRepte.publicat)
+                      const PopupMenuItem(
+                        value: EstatRepte.ocult,
+                        child: Text('Ocultar'),
+                      ),
+                    if (repte.status != EstatRepte.finalitzat)
+                      const PopupMenuItem(
+                        value: EstatRepte.finalitzat,
+                        child: Text('Finalitzar'),
+                      ),
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: Text('Eliminar'),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -419,7 +494,7 @@ class _TarjaRepte extends StatelessWidget {
                         visualDensity: VisualDensity.compact,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         label: const Text(
-                          AppTexts.configuracioAvancadaPendent,
+                          'Configurar repte',
                           style: TextStyle(fontSize: 12),
                         ),
                         avatar: const Icon(
@@ -450,7 +525,7 @@ class _TarjaRepte extends StatelessWidget {
                 );
               },
             ),
-            if (repte.dataFi.isNotEmpty) ...[
+            ...[
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -461,25 +536,14 @@ class _TarjaRepte extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    'Data límit: ${repte.dataFi}',
+                    repte.dataFi.isEmpty
+                        ? 'Sense data límit'
+                        : 'Data límit: ${repte.dataFi}',
                     style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
                   ),
                 ],
               ),
             ],
-            const SizedBox(height: 4),
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                onPressed: onDelete,
-                icon: Icon(
-                  Icons.delete_outline_rounded,
-                  color: Colors.grey.shade400,
-                  size: 20,
-                ),
-                tooltip: AppTexts.eliminarRepte,
-              ),
-            ),
           ],
         ),
       ),
@@ -531,10 +595,15 @@ class _TarjaRepte extends StatelessWidget {
 }
 
 class _DialogCrearRepte extends StatefulWidget {
-  const _DialogCrearRepte({required this.codiClasse, required this.generarId});
+  const _DialogCrearRepte({
+    required this.codiClasse,
+    required this.generarId,
+    this.inicial,
+  });
 
   final String codiClasse;
   final String Function() generarId;
+  final RepteLector? inicial;
 
   @override
   State<_DialogCrearRepte> createState() => _DialogCrearRepteState();
@@ -596,7 +665,49 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
   @override
   void initState() {
     super.initState();
-    _prepararBingo();
+    final inicial = widget.inicial;
+    if (inicial == null) {
+      _prepararBingo();
+      return;
+    }
+    _titolController.text = inicial.titol;
+    _descripcioController.text = inicial.descripcio;
+    _objectiuController.text = inicial.objectiu.toString();
+    _puntsController.text = inicial.punts.toString();
+    _tipusSeleccionat = inicial.tipus;
+    _dataInici = DateTime.tryParse(inicial.dataInici);
+    _dataFi = DateTime.tryParse(inicial.dataFi);
+    _llibresObjectiu.addAll(
+      inicial.llibresObjectiu.map(
+        (llibre) => LlibreCataleg(
+          id: llibre.id,
+          titol: llibre.titol,
+          autor: llibre.autor,
+          isbn: llibre.isbn,
+          pagines: 0,
+        ),
+      ),
+    );
+    if (inicial.bingoCaselles.isEmpty) {
+      _prepararBingo();
+    } else {
+      for (final casella in inicial.bingoCaselles) {
+        _bingoControllers.add(TextEditingController(text: casella.titol));
+        _bingoLlibres.add(
+          casella.llibres
+              .map(
+                (llibre) => LlibreCataleg(
+                  id: llibre.id,
+                  titol: llibre.titol,
+                  autor: llibre.autor,
+                  isbn: llibre.isbn,
+                  pagines: 0,
+                ),
+              )
+              .toList(),
+        );
+      }
+    }
   }
 
   void _canviarTipus(String tipus) {
@@ -888,7 +999,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
   String _formatData(DateTime data) {
     final dia = data.day.toString().padLeft(2, '0');
     final mes = data.month.toString().padLeft(2, '0');
-    return '$dia/$mes/${data.year}';
+    return '${data.year}-$mes-$dia';
   }
 
   void _guardar() {
@@ -924,7 +1035,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     };
 
     final repte = RepteLector(
-      id: widget.generarId(),
+      id: widget.inicial?.id ?? widget.generarId(),
       titol: _titolController.text.trim(),
       descripcio: _descripcioFinalRepte,
       tipus: _tipusSeleccionat,
@@ -940,6 +1051,10 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
       bingoCaselles: _crearCasellesBingo(),
       modeCompletat: _modeCompletatSeleccionat,
       punts: int.tryParse(_puntsController.text.trim()) ?? 0,
+      status: widget.inicial?.status ?? EstatRepte.esborrany,
+      publishedAt: widget.inicial?.publishedAt ?? '',
+      finishedAt: widget.inicial?.finishedAt ?? '',
+      participationCount: widget.inicial?.participationCount ?? 0,
     );
 
     Navigator.of(context).pop(repte);

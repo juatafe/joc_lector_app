@@ -150,6 +150,20 @@ class OdooApiService {
     return repte;
   }
 
+  Future<void> eliminarRepteProfessor(String repteId) async {
+    final token = await AuthStorageService.carregarToken() ?? '';
+    await _post(
+      '/joc_lector/api/professor/repte/eliminar',
+      token: token,
+      body: {
+        if (token.isNotEmpty) 'token_docent': token,
+        if (token.isNotEmpty) 'docent_token': token,
+        'id': repteId,
+        'repte_id': repteId,
+      },
+    );
+  }
+
   Future<List<RepteLector>> carregarReptesAlumne({
     required String token,
     required String appUid,
@@ -427,6 +441,7 @@ class OdooApiService {
       'data_inici': repte.dataInici,
       'data_fi': repte.dataFi,
       'actiu': repte.actiu,
+      'status': repte.status,
       'mode_completat': repte.modeCompletat,
       'llibre_ids': repte.llibresObjectiuIds,
       'llibres': repte.llibresObjectiu

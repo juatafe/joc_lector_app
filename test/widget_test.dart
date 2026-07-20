@@ -5,6 +5,7 @@ import 'package:joc_lector/main.dart';
 import 'package:joc_lector/models/llibre.dart';
 import 'package:joc_lector/models/llibre_cataleg.dart';
 import 'package:joc_lector/models/resultat_llibre_public.dart';
+import 'package:joc_lector/models/repte_lector.dart';
 import 'package:joc_lector/services/cataleg_llibres_service.dart';
 import 'package:joc_lector/services/odoo_sync_service.dart';
 
@@ -174,6 +175,31 @@ void main() {
     expect(ResultatLlibrePublic.etiquetaIdioma('ca'), 'Català');
     expect(ResultatLlibrePublic.etiquetaIdioma('es'), 'Castellà');
     expect(ResultatLlibrePublic.etiquetaIdioma('fr'), 'Francés');
+  });
+
+  test('Repte antic manté compatibilitat i data falsa queda buida', () {
+    final repte = RepteLector.fromJson({
+      'id': 7,
+      'name': 'Repte antic',
+      'active': true,
+      'data_fi': false,
+    });
+
+    expect(repte.status, EstatRepte.publicat);
+    expect(repte.dataFi, isEmpty);
+  });
+
+  test('Repte llig els nous estats explícits', () {
+    final repte = RepteLector.fromJson({
+      'id': 8,
+      'name': 'Repte ocult',
+      'status': 'hidden',
+      'participation_count': 3,
+    });
+
+    expect(repte.status, EstatRepte.ocult);
+    expect(EstatRepte.label(repte.status), 'Ocult');
+    expect(repte.participationCount, 3);
   });
 
   testWidgets('L\'app mostra el selector de rols', (WidgetTester tester) async {

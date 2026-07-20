@@ -102,6 +102,26 @@ class ModeCompletatRepte {
   static const periodeRessenyaRevisada = 'periode_ressenya_revisada';
 }
 
+class EstatRepte {
+  static const esborrany = 'draft';
+  static const publicat = 'published';
+  static const ocult = 'hidden';
+  static const finalitzat = 'finished';
+
+  static String label(String value) {
+    switch (value) {
+      case publicat:
+        return 'Publicat';
+      case ocult:
+        return 'Ocult';
+      case finalitzat:
+        return 'Finalitzat';
+      default:
+        return 'Esborrany';
+    }
+  }
+}
+
 class FitaRepte {
   const FitaRepte({
     required this.id,
@@ -298,6 +318,10 @@ class RepteLector {
     this.progres = 0,
     this.punts = 0,
     this.completat = false,
+    this.status = EstatRepte.esborrany,
+    this.publishedAt = '',
+    this.finishedAt = '',
+    this.participationCount = 0,
   });
 
   final String id;
@@ -319,6 +343,10 @@ class RepteLector {
   final int progres;
   final int punts;
   final bool completat;
+  final String status;
+  final String publishedAt;
+  final String finishedAt;
+  final int participationCount;
 
   RepteLector copyWith({
     String? id,
@@ -340,6 +368,10 @@ class RepteLector {
     int? progres,
     int? punts,
     bool? completat,
+    String? status,
+    String? publishedAt,
+    String? finishedAt,
+    int? participationCount,
   }) {
     return RepteLector(
       id: id ?? this.id,
@@ -361,6 +393,10 @@ class RepteLector {
       progres: progres ?? this.progres,
       punts: punts ?? this.punts,
       completat: completat ?? this.completat,
+      status: status ?? this.status,
+      publishedAt: publishedAt ?? this.publishedAt,
+      finishedAt: finishedAt ?? this.finishedAt,
+      participationCount: participationCount ?? this.participationCount,
     );
   }
 
@@ -392,6 +428,10 @@ class RepteLector {
       'progres': progres,
       'punts': punts,
       'completat': completat,
+      'status': status,
+      'published_at': publishedAt,
+      'finished_at': finishedAt,
+      'participation_count': participationCount,
     };
   }
 
@@ -452,6 +492,16 @@ class RepteLector {
       progres: _readInt(json['progres'] ?? json['progress']),
       punts: _readInt(json['punts'] ?? json['points']),
       completat: _readBool(json['completat'] ?? json['completed']),
+      status: _readString(json['status'] ?? json['estat']).isNotEmpty
+          ? _readString(json['status'] ?? json['estat'])
+          : (_readBool(json['actiu'] ?? json['active'])
+                ? EstatRepte.publicat
+                : EstatRepte.ocult),
+      publishedAt: _readString(json['published_at'] ?? json['publishedAt']),
+      finishedAt: _readString(json['finished_at'] ?? json['finishedAt']),
+      participationCount: _readInt(
+        json['participation_count'] ?? json['participationCount'],
+      ),
     );
   }
 
@@ -498,7 +548,7 @@ class RepteLector {
 }
 
 String _readString(dynamic value) {
-  if (value == null) {
+  if (value == null || value == false) {
     return '';
   }
 
