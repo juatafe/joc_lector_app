@@ -233,6 +233,38 @@ void main() {
     expect(repte.toJson()['bingo_columns'], 4);
   });
 
+  test('Una condició no bibliogràfica no envia llibres ocults', () {
+    const llibre = LlibreRepte(id: '42', titol: 'Llibre temporal');
+    const poesia = BingoCasellaRepte(
+      id: '1',
+      titol: 'Poesia',
+      tipusCondicio: 'poetry',
+      llibres: [llibre],
+    );
+    const concret = BingoCasellaRepte(
+      id: '2',
+      titol: 'Llibre',
+      tipusCondicio: 'book',
+      llibres: [llibre],
+    );
+
+    expect(poesia.toJson()['llibre_ids'], isEmpty);
+    expect(concret.toJson()['llibre_ids'], ['42']);
+  });
+
+  test('Els premis nous són per defecte per a totes les persones', () {
+    const repte = RepteLector(
+      id: '1',
+      titol: 'Bingo',
+      descripcio: '',
+      tipus: TipusRepte.bingo,
+      objectiu: 9,
+      codiClasse: 'A',
+    );
+    expect(repte.bingoLineAwardMode, 'all');
+    expect(repte.bingoFullAwardMode, 'all');
+  });
+
   testWidgets('L\'app mostra el selector de rols', (WidgetTester tester) async {
     await tester.pumpWidget(const JocLectorApp());
 

@@ -637,8 +637,8 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
   bool _bingoLineRows = true;
   bool _bingoLineColumns = true;
   bool _bingoLineDiagonals = true;
-  String _bingoLineAwardMode = 'first';
-  String _bingoFullAwardMode = 'first';
+  String _bingoLineAwardMode = 'all';
+  String _bingoFullAwardMode = 'all';
   String _bingoLineScope = 'class';
   String _bingoFullScope = 'class';
   final _bingoLinePointsController = TextEditingController(text: '25');
@@ -721,7 +721,13 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
       _prepararBingo();
     } else {
       for (final casella in inicial.bingoCaselles) {
-        _bingoControllers.add(TextEditingController(text: casella.titol));
+        _bingoControllers.add(
+          TextEditingController(
+            text: casella.valorCondicio.isNotEmpty
+                ? casella.valorCondicio
+                : casella.descripcio,
+          ),
+        );
         _bingoLlibres.add(
           casella.llibres
               .map(
@@ -899,10 +905,10 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     if (seleccionats == null) return;
 
     setState(() {
-      _bingoLlibres[index] = seleccionats;
+      _bingoLlibres[index] = seleccionats.isEmpty ? [] : [seleccionats.last];
       if (_bingoControllers[index].text.trim().isEmpty &&
-          seleccionats.length == 1) {
-        _bingoControllers[index].text = seleccionats.first.titol;
+          seleccionats.isNotEmpty) {
+        _bingoControllers[index].text = seleccionats.last.titol;
       }
     });
   }
@@ -1091,6 +1097,13 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
 
   void _guardar() {
     if (!_formKey.currentState!.validate()) return;
+    final bingoError = _validarBingo();
+    if (bingoError != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(bingoError)));
+      return;
+    }
 
     final objectiu = _tipusSeleccionat == TipusRepte.atrapaBandera
         ? _fitesGimcana.length
@@ -1166,18 +1179,268 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     }
 
     return List.generate(_bingoControllers.length, (index) {
-      final titol = _bingoControllers[index].text.trim();
+      final valor = _bingoControllers[index].text.trim();
+      final tipus = _bingoTipus[index];
+      final llibres = tipus == 'book'
+          ? _bingoLlibres[index].take(1).toList()
+          : const <LlibreCataleg>[];
+      final titol = _resumCasella(index);
       return BingoCasellaRepte(
         id: '${widget.generarId()}_bingo_$index',
         titol: titol.isEmpty
             ? '${AppTexts.repteCasellaBingo} ${index + 1}'
             : titol,
         descripcio: titol,
-        llibres: _bingoLlibres[index].map(_llibreRepte).toList(),
-        tipusCondicio: _bingoTipus[index],
-        valorCondicio: titol,
+        llibres: llibres.map(_llibreRepte).toList(),
+        tipusCondicio: tipus,
+        valorCondicio: valor,
       );
     });
+  }
+
+  String? _validarBingo() {
+    if (_tipusSeleccionat != TipusRepte.bingo) return null;
+    for (var i = 0; i < _bingoControllers.length; i++) {
+      final tipus = _bingoTipus[i];
+      final valor = _bingoControllers[i].text.trim();
+      if (tipus == 'book' && _bingoLlibres[i].isEmpty) {
+        return 'Casella ${i + 1}: cal triar un llibre.';
+      }
+      if ([
+            'genre',
+            'author',
+            'language',
+            'recommendation',
+            'free',
+          ].contains(tipus) &&
+          valor.isEmpty) {
+        return 'Casella ${i + 1}: falta configurar ${_etiquetaTipus(tipus).toLowerCase()}.';
+      }
+      if (tipus == 'min_pages' && ((int.tryParse(valor) ?? 0) < 1)) {
+        return 'Casella ${i + 1}: el mínim de pàgines ha de ser un enter positiu.';
+      }
+    }
+    if (_bingoLineEnabled &&
+        (int.tryParse(_bingoLinePointsController.text) ?? 0) <= 0) {
+      return 'El premi de línia ha de tindre punts positius.';
+    }
+    if (_bingoFullEnabled &&
+        (int.tryParse(_bingoFullPointsController.text) ?? 0) <= 0) {
+      return 'El premi de cartó complet ha de tindre punts positius.';
+    }
+    return null;
+  }
+
+  String _etiquetaTipus(String tipus) =>
+      const {
+        'book': 'Llibre concret',
+        'genre': 'Gènere',
+        'author': 'Autor/a',
+        'language': 'Idioma',
+        'min_pages': 'Mínim de pàgines',
+        'comic': 'Còmic',
+        'poetry': 'Poesia',
+        'recommendation': 'Recomanació',
+        'free': 'Condició lliure',
+      }[tipus] ??
+      tipus;
+
+  String _resumCasella(int index) {
+    final tipus = _bingoTipus[index];
+    final valor = _bingoControllers[index].text.trim();
+    if (tipus == 'book' && _bingoLlibres[index].isNotEmpty) {
+      return _bingoLlibres[index].first.titol;
+    }
+    if (tipus == 'comic') return 'Qualsevol còmic validat';
+    if (tipus == 'poetry') return 'Qualsevol llibre de poesia validat';
+    if (tipus == 'min_pages' && valor.isNotEmpty) return '$valor pàgines';
+    return valor.isEmpty ? '${AppTexts.repteCasellaBingo} ${index + 1}' : valor;
+  }
+
+  List<Widget> _campsCasellaBingo(int index) {
+    final tipus = _bingoTipus[index];
+    final llibres = _bingoLlibres[index];
+    final controller = _bingoControllers[index];
+    TextFormField textField(
+      String label, {
+      bool numeric = false,
+      int maxLines = 1,
+    }) => TextFormField(
+      controller: controller,
+      keyboardType: numeric ? TextInputType.number : TextInputType.text,
+      maxLines: maxLines,
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
+    );
+    final widgets = <Widget>[
+      Text(
+        'Casella ${index + 1}',
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      DropdownButton<String>(
+        isExpanded: true,
+        menuMaxHeight: 320,
+        value: tipus,
+        items:
+            const [
+                  'book',
+                  'genre',
+                  'author',
+                  'language',
+                  'min_pages',
+                  'comic',
+                  'poetry',
+                  'recommendation',
+                  'free',
+                ]
+                .map(
+                  (value) => DropdownMenuItem(
+                    value: value,
+                    child: Text(_etiquetaTipus(value)),
+                  ),
+                )
+                .toList(),
+        onChanged: (value) =>
+            setState(() => _bingoTipus[index] = value ?? 'free'),
+      ),
+      const SizedBox(height: 6),
+    ];
+    switch (tipus) {
+      case 'book':
+        if (llibres.isNotEmpty) {
+          final llibre = llibres.first;
+          widgets.addAll([
+            Text(
+              llibre.titol,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            if (llibre.autor.isNotEmpty) Text(llibre.autor),
+            if (llibre.isbn.isNotEmpty) Text('ISBN ${llibre.isbn}'),
+            TextButton.icon(
+              onPressed: () => setState(llibres.clear),
+              icon: const Icon(Icons.close),
+              label: const Text('Llevar llibre'),
+            ),
+          ]);
+        }
+        widgets.add(
+          OutlinedButton.icon(
+            onPressed: () => _seleccionarLlibresCasella(index),
+            icon: const Icon(Icons.menu_book_rounded, size: 16),
+            label: Text(llibres.isEmpty ? 'Triar llibre' : 'Substituir llibre'),
+          ),
+        );
+      case 'genre':
+        widgets.add(
+          DropdownButtonFormField<String>(
+            initialValue: controller.text.isEmpty ? null : controller.text,
+            decoration: const InputDecoration(labelText: 'Gènere'),
+            items:
+                const [
+                      'Aventura',
+                      'Misteri',
+                      'Fantasia',
+                      'Ciència-ficció',
+                      'Històric',
+                      'Humor',
+                      'Poesia',
+                      'Teatre',
+                      'Còmic',
+                      'Biografia',
+                      'Altres',
+                    ]
+                    .map(
+                      (value) =>
+                          DropdownMenuItem(value: value, child: Text(value)),
+                    )
+                    .toList(),
+            onChanged: (value) => controller.text = value ?? '',
+          ),
+        );
+      case 'author':
+        widgets.add(textField('Autor o autora'));
+      case 'language':
+        widgets.add(
+          DropdownButtonFormField<String>(
+            initialValue: controller.text.isEmpty ? null : controller.text,
+            decoration: const InputDecoration(labelText: 'Idioma'),
+            items:
+                const {
+                      'val': 'Valencià',
+                      'es': 'Castellà',
+                      'en': 'Anglés',
+                      'fr': 'Francés',
+                      'other': 'Altres',
+                    }.entries
+                    .map(
+                      (e) =>
+                          DropdownMenuItem(value: e.key, child: Text(e.value)),
+                    )
+                    .toList(),
+            onChanged: (value) => controller.text = value ?? '',
+          ),
+        );
+      case 'min_pages':
+        widgets.add(textField('Nombre mínim de pàgines', numeric: true));
+      case 'comic':
+        widgets.add(const Text('Es completarà amb qualsevol còmic validat.'));
+      case 'poetry':
+        widgets.add(
+          const Text('Es completarà amb qualsevol llibre de poesia validat.'),
+        );
+      case 'recommendation':
+        widgets.add(
+          DropdownButtonFormField<String>(
+            initialValue: controller.text.isEmpty ? null : controller.text,
+            decoration: const InputDecoration(
+              labelText: 'Tipus de recomanació',
+            ),
+            items:
+                const {
+                      'peer': 'Company o companya',
+                      'teacher': 'Professorat',
+                      'library': 'Biblioteca o centre',
+                      'any': 'Qualsevol recomanació',
+                    }.entries
+                    .map(
+                      (e) =>
+                          DropdownMenuItem(value: e.key, child: Text(e.value)),
+                    )
+                    .toList(),
+            onChanged: (value) => controller.text = value ?? '',
+          ),
+        );
+      case 'free':
+        widgets.add(textField('Escriu la condició', maxLines: 3));
+    }
+    if (tipus != 'book' && llibres.isNotEmpty) {
+      widgets.add(
+        const Text('El llibre anterior no s’enviarà amb esta condició.'),
+      );
+    }
+    return widgets;
+  }
+
+  String _explicacioPremi({
+    required String mode,
+    required String scope,
+    required TextEditingController points,
+  }) {
+    final value = int.tryParse(points.text) ?? 0;
+    if (mode == 'all') {
+      return 'Totes les persones que completen esta fita rebran $value punts.';
+    }
+    if (scope == 'centre') {
+      return 'Només la primera persona de tot el centre que complete esta fita rebrà $value punts.';
+    }
+    if (scope == 'challenge') {
+      return 'Només la primera persona de tota la comunitat Joc Lector que complete esta fita '
+          'rebrà $value punts. El premi es resoldrà al servidor segons la validació.';
+    }
+    return 'La primera persona de cada classe que complete esta fita rebrà $value punts. '
+        'Cada classe tindrà el seu propi premi.';
   }
 
   String get _modeCompletatSeleccionat {
@@ -2026,7 +2289,6 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
                 childAspectRatio: 0.78,
               ),
               itemBuilder: (context, index) {
-                final llibres = _bingoLlibres[index];
                 return DecoratedBox(
                   decoration: BoxDecoration(
                     color: JocColors.card,
@@ -2037,54 +2299,11 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(8),
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _bingoControllers[index],
-                            maxLines: 2,
-                            textAlign: TextAlign.center,
-                            decoration: InputDecoration(
-                              labelText:
-                                  '${AppTexts.repteCasellaBingo} ${index + 1}',
-                              border: const OutlineInputBorder(),
-                            ),
-                          ),
-                        ),
-                        DropdownButton<String>(
-                          isExpanded: true,
-                          value: _bingoTipus[index],
-                          items:
-                              const {
-                                    'book': 'Llibre concret',
-                                    'genre': 'Gènere',
-                                    'author': 'Autor/a',
-                                    'language': 'Idioma',
-                                    'min_pages': 'Mínim pàgines',
-                                    'comic': 'Còmic',
-                                    'poetry': 'Poesia',
-                                    'recommendation': 'Recomanació',
-                                    'free': 'Condició lliure',
-                                  }.entries
-                                  .map(
-                                    (e) => DropdownMenuItem(
-                                      value: e.key,
-                                      child: Text(e.value),
-                                    ),
-                                  )
-                                  .toList(),
-                          onChanged: (v) =>
-                              setState(() => _bingoTipus[index] = v ?? 'free'),
-                        ),
-                        const SizedBox(height: 6),
-                        OutlinedButton.icon(
-                          onPressed: () => _seleccionarLlibresCasella(index),
-                          icon: const Icon(Icons.menu_book_rounded, size: 16),
-                          label: Text(
-                            llibres.isEmpty ? 'Llibres' : '${llibres.length}',
-                          ),
-                        ),
-                      ],
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: _campsCasellaBingo(index),
+                      ),
                     ),
                   ),
                 );
@@ -2130,15 +2349,29 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
                 ),
                 items: const [
                   DropdownMenuItem(value: 'class', child: Text('Cada classe')),
-                  DropdownMenuItem(value: 'centre', child: Text('Centre')),
+                  DropdownMenuItem(
+                    value: 'centre',
+                    enabled: false,
+                    child: Text(
+                      'Tot el centre — no disponible per a un repte de classe',
+                    ),
+                  ),
                   DropdownMenuItem(
                     value: 'challenge',
-                    child: Text('Tot el repte'),
+                    enabled: false,
+                    child: Text('Tota la comunitat Joc Lector — Pròximament'),
                   ),
                 ],
                 onChanged: (v) =>
                     setState(() => _bingoLineScope = v ?? 'class'),
               ),
+            Text(
+              _explicacioPremi(
+                mode: _bingoLineAwardMode,
+                scope: _bingoLineScope,
+                points: _bingoLinePointsController,
+              ),
+            ),
             Wrap(
               children: [
                 FilterChip(
@@ -2197,20 +2430,33 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
                 ),
                 items: const [
                   DropdownMenuItem(value: 'class', child: Text('Cada classe')),
-                  DropdownMenuItem(value: 'centre', child: Text('Centre')),
+                  DropdownMenuItem(
+                    value: 'centre',
+                    enabled: false,
+                    child: Text(
+                      'Tot el centre — no disponible per a un repte de classe',
+                    ),
+                  ),
                   DropdownMenuItem(
                     value: 'challenge',
-                    child: Text('Tot el repte'),
+                    enabled: false,
+                    child: Text('Tota la comunitat Joc Lector — Pròximament'),
                   ),
                 ],
                 onChanged: (v) =>
                     setState(() => _bingoFullScope = v ?? 'class'),
               ),
+            Text(
+              _explicacioPremi(
+                mode: _bingoFullAwardMode,
+                scope: _bingoFullScope,
+                points: _bingoFullPointsController,
+              ),
+            ),
           ],
           const SizedBox(height: 8),
           const Text(
-            "Modalitat predeterminada: primera persona de cada classe. "
-            "L'adjudicació es resol al servidor i cada fita només es cobra una vegada.",
+            "Els premis competitius s'adjudiquen al servidor i cada fita només es cobra una vegada.",
           ),
         ];
       case TipusRepte.personalitzat:

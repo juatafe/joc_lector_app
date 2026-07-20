@@ -263,12 +263,15 @@ class BingoCasellaRepte {
   }
 
   Map<String, dynamic> toJson() {
+    final compatibleBooks = tipusCondicio == 'book'
+        ? llibres
+        : const <LlibreRepte>[];
     return {
       'id': id,
       'titol': titol,
       'descripcio': descripcio,
-      'llibres': llibres.map((llibre) => llibre.toJson()).toList(),
-      'llibre_ids': llibres.map((llibre) => llibre.id).toList(),
+      'llibres': compatibleBooks.map((llibre) => llibre.toJson()).toList(),
+      'llibre_ids': compatibleBooks.map((llibre) => llibre.id).toList(),
       'completada': completada,
       'condition_type': tipusCondicio,
       'condition_value': valorCondicio,
@@ -342,11 +345,11 @@ class RepteLector {
     this.bingoColumns = 3,
     this.bingoLineEnabled = true,
     this.bingoLinePoints = 25,
-    this.bingoLineAwardMode = 'first',
+    this.bingoLineAwardMode = 'all',
     this.bingoLineScope = 'class',
     this.bingoFullEnabled = true,
     this.bingoFullPoints = 100,
-    this.bingoFullAwardMode = 'first',
+    this.bingoFullAwardMode = 'all',
     this.bingoFullScope = 'class',
     this.bingoLineRows = true,
     this.bingoLineColumns = true,
@@ -581,7 +584,7 @@ class RepteLector {
           : true,
       bingoLinePoints: _readInt(json['bingo_line_points']),
       bingoLineAwardMode: _readString(json['bingo_line_award_mode']).isEmpty
-          ? 'first'
+          ? 'all'
           : _readString(json['bingo_line_award_mode']),
       bingoLineScope: _readString(json['bingo_line_scope']).isEmpty
           ? 'class'
@@ -591,7 +594,7 @@ class RepteLector {
           : true,
       bingoFullPoints: _readInt(json['bingo_full_points']),
       bingoFullAwardMode: _readString(json['bingo_full_award_mode']).isEmpty
-          ? 'first'
+          ? 'all'
           : _readString(json['bingo_full_award_mode']),
       bingoFullScope: _readString(json['bingo_full_scope']).isEmpty
           ? 'class'
