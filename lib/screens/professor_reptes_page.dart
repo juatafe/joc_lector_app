@@ -660,28 +660,41 @@ class _VistaPreviaReptePage extends StatelessWidget {
         final book = cell.llibres.first;
         return [book.titol, if (book.autor.isNotEmpty) book.autor].join('\n');
       case 'genre':
-        return 'Llig un llibre de ${value.toLowerCase()}';
+        return 'Llig un llibre de gènere ${value.toLowerCase()}.';
       case 'language':
         final language =
             const {
               'val': 'valencià',
+              'ca': 'català',
               'es': 'castellà',
               'en': 'anglés',
               'fr': 'francés',
               'other': 'un altre idioma',
             }[value] ??
             value;
-        return 'Llig un llibre en $language';
+        return 'Llig un llibre en $language.';
       case 'min_pages':
-        return 'Llig un llibre de $value pàgines o més';
+        return 'Llig un llibre de $value pàgines o més.';
       case 'comic':
-        return 'Llig un còmic';
+        return 'Llig un còmic.';
       case 'poetry':
-        return 'Llig un llibre de poesia';
+        return 'Llig un llibre de poesia.';
       case 'author':
-        return 'Llig un llibre de $value';
+        final article =
+            RegExp(r'^[aeiouàèéíïòóúü]', caseSensitive: false).hasMatch(value)
+            ? 'd’'
+            : 'de ';
+        return 'Llig un llibre $article$value.';
       case 'recommendation':
-        return 'Llig un llibre recomanat';
+        return const {
+              'teacher':
+                  'Llig un llibre recomanat per un professor o professora.',
+              'classmate':
+                  'Llig un llibre recomanat per un company o companya.',
+              'centre': 'Llig un llibre recomanat pel centre o la biblioteca.',
+              'any': 'Llig un llibre que t’hagen recomanat.',
+            }[value] ??
+            'Llig un llibre que t’hagen recomanat.';
       default:
         return value.isEmpty ? cell.descripcio : value;
     }
@@ -859,13 +872,8 @@ class _VistaPreviaReptePage extends StatelessWidget {
               ),
               OutlinedButton.icon(
                 onPressed: () => _obrirPdf(context),
-                icon: const Icon(Icons.print_rounded),
-                label: const Text('Imprimir'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => _obrirPdf(context),
                 icon: const Icon(Icons.picture_as_pdf_rounded),
-                label: const Text('Descarregar PDF'),
+                label: const Text('Vore PDF'),
               ),
               OutlinedButton.icon(
                 onPressed: () => _enviarEmail(context),

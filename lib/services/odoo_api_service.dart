@@ -175,7 +175,7 @@ class OdooApiService {
     }
     return Uri.parse(
       '$base/joc_lector/api/professor/repte/$repteId/pdf',
-    ).replace(queryParameters: {'token_docent': token});
+    ).replace(queryParameters: {'token_docent': token, 'individual': '1'});
   }
 
   Future<void> enviarPdfRepteProfessor({

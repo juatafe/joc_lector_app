@@ -321,6 +321,23 @@ void main() {
     expect(AppTexts.recompensaComunitat, contains('comunitat Joc Lector'));
   });
 
+  test('La vista del repte usa una única acció PDF amb textos visibles', () {
+    final source = File(
+      'lib/screens/professor_reptes_page.dart',
+    ).readAsStringSync();
+
+    expect(source, contains("label: const Text('Vore PDF')"));
+    expect(source, isNot(contains("label: const Text('Imprimir')")));
+    expect(source, isNot(contains("label: const Text('Descarregar PDF')")));
+    expect(
+      source,
+      contains('Llig un llibre recomanat per un professor o professora.'),
+    );
+    expect(source, contains("'val': 'valencià'"));
+    expect(source, contains(r'Llig un llibre en $language.'));
+    expect(source, contains("label: const Text('Enviar per correu')"));
+  });
+
   testWidgets('L\'app mostra el selector de rols', (WidgetTester tester) async {
     await tester.pumpWidget(const JocLectorApp());
 
