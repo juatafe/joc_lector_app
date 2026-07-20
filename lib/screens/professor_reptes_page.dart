@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../i18n/app_texts.dart';
 import '../models/classe_lectora.dart';
@@ -39,13 +40,11 @@ class _ProfessorReptesPageState extends State<ProfessorReptesPage> {
       reptes = await OdooApiService().carregarReptesProfessor(
         codiClasse: widget.codiClasse,
       );
-      if (reptes.isNotEmpty) {
-        final locals = await ReptesStorageService.carregarReptes();
-        final altres = locals
-            .where((repte) => repte.codiClasse != widget.codiClasse)
-            .toList();
-        await ReptesStorageService.guardarReptes([...altres, ...reptes]);
-      }
+      final locals = await ReptesStorageService.carregarReptes();
+      final altres = locals
+          .where((repte) => repte.codiClasse != widget.codiClasse)
+          .toList();
+      await ReptesStorageService.guardarReptes([...altres, ...reptes]);
     } catch (_) {
       reptes = await ReptesStorageService.carregarReptesClasse(
         widget.codiClasse,
@@ -74,24 +73,29 @@ class _ProfessorReptesPageState extends State<ProfessorReptesPage> {
 
     if (resultat == null) return;
 
-    var repteGuardat = resultat;
+    late final RepteLector repteGuardat;
     try {
       repteGuardat = await OdooApiService().guardarRepteProfessor(resultat);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Repte guardat en local: $error')),
+          const SnackBar(
+            content: Text(
+              'No s’ha pogut guardar el repte. No s’han aplicat els canvis.',
+            ),
+          ),
         );
       }
+      return;
     }
 
     await ReptesStorageService.afegirRepte(repteGuardat);
     await _carregarReptes();
 
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text(AppTexts.repteCreada)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Repte guardat correctament.')),
+    );
   }
 
   Future<void> _eliminarRepte(RepteLector repte) async {
@@ -159,14 +163,24 @@ class _ProfessorReptesPageState extends State<ProfessorReptesPage> {
     );
     if (resultat == null) return;
     try {
-      await OdooApiService().guardarRepteProfessor(resultat);
+      final guardat = await OdooApiService().guardarRepteProfessor(resultat);
+      await ReptesStorageService.actualitzarRepte(guardat);
       await _carregarReptes();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('$error')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No s’ha pogut guardar el repte. No s’han aplicat els canvis.',
+          ),
+        ),
+      );
+      return;
     }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Repte guardat correctament.')),
+    );
   }
 
   Future<ClasseLectora?> _carregarClasse() async {
@@ -179,6 +193,20 @@ class _ProfessorReptesPageState extends State<ProfessorReptesPage> {
     }
 
     return null;
+  }
+
+  Future<void> _obrirVistaRepte(RepteLector repte) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => _VistaPreviaReptePage(
+          repte: repte,
+          onEdit: () {
+            Navigator.of(context).pop();
+            _editarRepte(repte);
+          },
+        ),
+      ),
+    );
   }
 
   String _clauLlibre(Llibre llibre) {
@@ -298,6 +326,7 @@ class _ProfessorReptesPageState extends State<ProfessorReptesPage> {
                 ..._reptes.map(
                   (repte) => _TarjaRepte(
                     repte: repte,
+                    onView: () => _obrirVistaRepte(repte),
                     onEdit: () => _editarRepte(repte),
                     onStatus: (status) => _canviarEstat(repte, status),
                     onDelete: () => _eliminarRepte(repte),
@@ -316,6 +345,7 @@ class _ProfessorReptesPageState extends State<ProfessorReptesPage> {
 class _TarjaRepte extends StatelessWidget {
   const _TarjaRepte({
     required this.repte,
+    required this.onView,
     required this.onEdit,
     required this.onStatus,
     required this.onDelete,
@@ -323,6 +353,7 @@ class _TarjaRepte extends StatelessWidget {
   });
 
   final RepteLector repte;
+  final VoidCallback onView;
   final VoidCallback onEdit;
   final ValueChanged<String> onStatus;
   final VoidCallback onDelete;
@@ -342,209 +373,229 @@ class _TarjaRepte extends StatelessWidget {
           color: colorPrincipal.withValues(alpha: repte.actiu ? 0.30 : 0.15),
         ),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: colorPrincipal.withValues(alpha: 0.12),
-                  ),
-                  child: Icon(
-                    _iconaTipus(repte.tipus),
-                    color: colorPrincipal,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        repte.titol,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
-                          color: repte.actiu
-                              ? JocColors.darkGreen
-                              : Colors.grey.shade600,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        TipusRepte.label(repte.tipus),
-                        style: TextStyle(
-                          color: colorPrincipal,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Chip(
-                  label: Text(EstatRepte.label(repte.status)),
-                  visualDensity: VisualDensity.compact,
-                ),
-                PopupMenuButton<String>(
-                  tooltip: 'Gestionar repte',
-                  onSelected: (value) {
-                    if (value == 'edit') {
-                      onEdit();
-                    } else if (value == 'delete') {
-                      onDelete();
-                    } else {
-                      onStatus(value);
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: 'edit',
-                      child: Text('Configurar repte'),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onView,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: colorPrincipal.withValues(alpha: 0.12),
                     ),
-                    if (repte.status != EstatRepte.publicat)
-                      const PopupMenuItem(
-                        value: EstatRepte.publicat,
-                        child: Text('Publicar'),
-                      ),
-                    if (repte.status == EstatRepte.publicat)
-                      const PopupMenuItem(
-                        value: EstatRepte.ocult,
-                        child: Text('Ocultar'),
-                      ),
-                    if (repte.status != EstatRepte.finalitzat)
-                      const PopupMenuItem(
-                        value: EstatRepte.finalitzat,
-                        child: Text('Finalitzar'),
-                      ),
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Eliminar'),
+                    child: Icon(
+                      _iconaTipus(repte.tipus),
+                      color: colorPrincipal,
+                      size: 22,
                     ),
-                  ],
-                ),
-              ],
-            ),
-            if (repte.descripcio.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(
-                repte.descripcio,
-                style: TextStyle(color: Colors.grey.shade700, height: 1.3),
-              ),
-            ],
-            if (_resumAvancat(repte).isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(
-                _resumAvancat(repte),
-                style: const TextStyle(
-                  color: JocColors.darkGreen,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            FutureBuilder<int>(
-              future: calcularProgres(),
-              builder: (context, snapshot) {
-                final actual = snapshot.data ?? 0;
-                final objectiu = repte.objectiu;
-                final percentatge = objectiu > 0
-                    ? (actual / objectiu).clamp(0.0, 1.0)
-                    : 0.0;
-                final completat = actual >= objectiu && objectiu > 0;
-                final esAvancat = TipusRepte.esAvancat(repte.tipus);
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          completat
-                              ? Icons.check_circle_rounded
-                              : Icons.trending_up_rounded,
-                          color: completat ? JocColors.green : JocColors.info,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 6),
                         Text(
-                          completat
-                              ? '${AppTexts.completat} $actual/$objectiu ${TipusRepte.labelObjectiu(repte.tipus)}'
-                              : '$actual/$objectiu ${TipusRepte.labelObjectiu(repte.tipus)}',
+                          repte.titol,
                           style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: completat
-                                ? JocColors.green
-                                : JocColors.darkGreen,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                            color: repte.actiu
+                                ? JocColors.darkGreen
+                                : Colors.grey.shade600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          TipusRepte.label(repte.tipus),
+                          style: TextStyle(
+                            color: colorPrincipal,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
                           ),
                         ),
                       ],
                     ),
-                    if (esAvancat) ...[
-                      const SizedBox(height: 6),
-                      Chip(
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        label: const Text(
-                          'Configurar repte',
-                          style: TextStyle(fontSize: 12),
+                  ),
+                  Chip(
+                    label: Text(EstatRepte.label(repte.status)),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Gestionar repte',
+                    onSelected: (value) {
+                      if (value == 'edit') {
+                        onEdit();
+                      } else if (value == 'delete') {
+                        onDelete();
+                      } else {
+                        onStatus(value);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Text('Configurar repte'),
+                      ),
+                      if (repte.status != EstatRepte.publicat)
+                        const PopupMenuItem(
+                          value: EstatRepte.publicat,
+                          child: Text('Publicar'),
                         ),
-                        avatar: const Icon(
-                          Icons.construction_rounded,
-                          size: 16,
+                      if (repte.status == EstatRepte.publicat)
+                        const PopupMenuItem(
+                          value: EstatRepte.ocult,
+                          child: Text('Ocultar'),
                         ),
-                        backgroundColor: JocColors.warning.withValues(
-                          alpha: 0.12,
+                      if (repte.status != EstatRepte.finalitzat)
+                        const PopupMenuItem(
+                          value: EstatRepte.finalitzat,
+                          child: Text('Finalitzar'),
                         ),
-                        side: BorderSide(
-                          color: JocColors.warning.withValues(alpha: 0.35),
-                        ),
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Eliminar'),
                       ),
                     ],
-                    const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        value: percentatge.toDouble(),
-                        minHeight: 8,
-                        backgroundColor: Colors.grey.shade200,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          completat ? JocColors.green : JocColors.yellow,
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-            ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(
-                    Icons.calendar_today_rounded,
-                    size: 14,
-                    color: Colors.grey.shade500,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    repte.dataFi.isEmpty
-                        ? 'Sense data límit'
-                        : 'Data límit: ${repte.dataFi}',
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
                   ),
                 ],
               ),
+              if (repte.descripcio.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  repte.descripcio,
+                  style: TextStyle(color: Colors.grey.shade700, height: 1.3),
+                ),
+              ],
+              if (_resumAvancat(repte).isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _resumAvancat(repte),
+                  style: const TextStyle(
+                    color: JocColors.darkGreen,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              if (repte.tipus == TipusRepte.bingo)
+                Text(
+                  '${repte.bingoCaselles.length} caselles configurades · '
+                  'Graella: ${repte.bingoRows} × ${repte.bingoColumns}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: JocColors.darkGreen,
+                  ),
+                )
+              else
+                FutureBuilder<int>(
+                  future: calcularProgres(),
+                  builder: (context, snapshot) {
+                    final actual = snapshot.data ?? 0;
+                    final objectiu = repte.objectiu;
+                    final percentatge = objectiu > 0
+                        ? (actual / objectiu).clamp(0.0, 1.0)
+                        : 0.0;
+                    final completat = actual >= objectiu && objectiu > 0;
+                    final esAvancat = TipusRepte.esAvancat(repte.tipus);
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              completat
+                                  ? Icons.check_circle_rounded
+                                  : Icons.trending_up_rounded,
+                              color: completat
+                                  ? JocColors.green
+                                  : JocColors.info,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              completat
+                                  ? '${AppTexts.completat} $actual/$objectiu ${TipusRepte.labelObjectiu(repte.tipus)}'
+                                  : '$actual/$objectiu ${TipusRepte.labelObjectiu(repte.tipus)}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: completat
+                                    ? JocColors.green
+                                    : JocColors.darkGreen,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (esAvancat) ...[
+                          const SizedBox(height: 6),
+                          Chip(
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            label: const Text(
+                              'Configurar repte',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                            avatar: const Icon(
+                              Icons.construction_rounded,
+                              size: 16,
+                            ),
+                            backgroundColor: JocColors.warning.withValues(
+                              alpha: 0.12,
+                            ),
+                            side: BorderSide(
+                              color: JocColors.warning.withValues(alpha: 0.35),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: LinearProgressIndicator(
+                            value: percentatge.toDouble(),
+                            minHeight: 8,
+                            backgroundColor: Colors.grey.shade200,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              completat ? JocColors.green : JocColors.yellow,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.calendar_today_rounded,
+                      size: 14,
+                      color: Colors.grey.shade500,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      repte.dataFi.isEmpty
+                          ? 'Sense data límit'
+                          : 'Data límit: ${repte.dataFi}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade500,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -582,7 +633,8 @@ class _TarjaRepte extends StatelessWidget {
       case TipusRepte.atrapaBandera:
         return '${repte.fites.length} ${AppTexts.repteResumFites.toLowerCase()}';
       case TipusRepte.bingo:
-        return '${AppTexts.repteCartoBingo}: ${repte.fites.length} ${AppTexts.repteResumCaselles.toLowerCase()}';
+        return '${AppTexts.repteCartoBingo}: ${repte.bingoCaselles.length} '
+            '${AppTexts.repteResumCaselles.toLowerCase()}';
       case TipusRepte.enigma:
         return '1 ${TipusRepte.label(TipusRepte.enigma).toLowerCase()}';
       case TipusRepte.colleccio:
@@ -591,6 +643,240 @@ class _TarjaRepte extends StatelessWidget {
       default:
         return '';
     }
+  }
+}
+
+class _VistaPreviaReptePage extends StatelessWidget {
+  const _VistaPreviaReptePage({required this.repte, required this.onEdit});
+
+  final RepteLector repte;
+  final VoidCallback onEdit;
+
+  String _textCasella(BingoCasellaRepte cell) {
+    final value = cell.valorCondicio.trim();
+    switch (cell.tipusCondicio) {
+      case 'book':
+        if (cell.llibres.isEmpty) return 'Llibre concret';
+        final book = cell.llibres.first;
+        return [book.titol, if (book.autor.isNotEmpty) book.autor].join('\n');
+      case 'genre':
+        return 'Llig un llibre de ${value.toLowerCase()}';
+      case 'language':
+        final language =
+            const {
+              'val': 'valencià',
+              'es': 'castellà',
+              'en': 'anglés',
+              'fr': 'francés',
+              'other': 'un altre idioma',
+            }[value] ??
+            value;
+        return 'Llig un llibre en $language';
+      case 'min_pages':
+        return 'Llig un llibre de $value pàgines o més';
+      case 'comic':
+        return 'Llig un còmic';
+      case 'poetry':
+        return 'Llig un llibre de poesia';
+      case 'author':
+        return 'Llig un llibre de $value';
+      case 'recommendation':
+        return 'Llig un llibre recomanat';
+      default:
+        return value.isEmpty ? cell.descripcio : value;
+    }
+  }
+
+  Future<void> _obrirPdf(BuildContext context) async {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Preparant el cartó…')));
+    try {
+      final uri = await OdooApiService().uriPdfRepteProfessor(repte.id);
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        throw StateError('launch failed');
+      }
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No s’ha pogut generar el PDF.')),
+      );
+    }
+  }
+
+  Future<void> _enviarEmail(BuildContext context) async {
+    final controller = TextEditingController();
+    final email = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Enviar per correu'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'Adreça de correu',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel·lar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Enviar'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (email == null || !email.contains('@')) return;
+    try {
+      await OdooApiService().enviarPdfRepteProfessor(
+        repteId: repte.id,
+        email: email,
+      );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cartó enviat correctament.')),
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No s’ha pogut enviar el correu.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = repte.status != EstatRepte.publicat;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Vore repte'),
+        actions: [
+          IconButton(onPressed: onEdit, icon: const Icon(Icons.edit_rounded)),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          if (preview)
+            const Card(
+              child: ListTile(
+                leading: Icon(Icons.visibility_rounded),
+                title: Text(
+                  'Vista prèvia · Este repte encara no està publicat',
+                ),
+              ),
+            ),
+          Text(repte.titol, style: Theme.of(context).textTheme.headlineMedium),
+          if (repte.descripcio.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(repte.descripcio),
+          ],
+          const SizedBox(height: 12),
+          Text(
+            '${EstatRepte.label(repte.status)} · ${repte.bingoRows} × ${repte.bingoColumns} · '
+            '${repte.bingoCaselles.length} caselles',
+          ),
+          const SizedBox(height: 20),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final visualColumns = constraints.maxWidth < 600
+                  ? 2
+                  : repte.bingoColumns.clamp(2, 6);
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: repte.bingoCaselles.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: visualColumns,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 1.05,
+                ),
+                itemBuilder: (context, index) {
+                  final cell = repte.bingoCaselles[index];
+                  return InkWell(
+                    onTap: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => AlertDialog(
+                        title: Text('Casella ${index + 1}'),
+                        content: Text(_textCasella(cell)),
+                      ),
+                    ),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Casella ${index + 1}',
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                            const SizedBox(height: 6),
+                            Expanded(
+                              child: Text(
+                                _textCasella(cell),
+                                maxLines: 6,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+          const SizedBox(height: 20),
+          if (repte.bingoLineEnabled)
+            Text(
+              'Recompensa per línia: ${repte.bingoLinePoints} punts lectors',
+            ),
+          if (repte.bingoFullEnabled)
+            Text(
+              'Recompensa pel cartó: ${repte.bingoFullPoints} punts lectors',
+            ),
+          if (repte.dataFi.isNotEmpty) Text('Data límit: ${repte.dataFi}'),
+          const SizedBox(height: 20),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: onEdit,
+                icon: const Icon(Icons.edit_rounded),
+                label: const Text('Editar'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _obrirPdf(context),
+                icon: const Icon(Icons.print_rounded),
+                label: const Text('Imprimir'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _obrirPdf(context),
+                icon: const Icon(Icons.picture_as_pdf_rounded),
+                label: const Text('Descarregar PDF'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _enviarEmail(context),
+                icon: const Icon(Icons.email_rounded),
+                label: const Text('Enviar per correu'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }
 

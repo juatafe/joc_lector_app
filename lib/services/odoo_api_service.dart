@@ -164,6 +164,35 @@ class OdooApiService {
     );
   }
 
+  Future<Uri> uriPdfRepteProfessor(String repteId) async {
+    final state = await OdooBackendConfigService.carregar();
+    final token = await AuthStorageService.carregarToken() ?? '';
+    final base = state.baseUrl.trim().replaceFirst(RegExp(r'/$'), '');
+    if (base.isEmpty || token.isEmpty) {
+      throw const ApiClientException(
+        'No s’ha pogut preparar el cartó. Torna-ho a provar.',
+      );
+    }
+    return Uri.parse(
+      '$base/joc_lector/api/professor/repte/$repteId/pdf',
+    ).replace(queryParameters: {'token_docent': token});
+  }
+
+  Future<void> enviarPdfRepteProfessor({
+    required String repteId,
+    required String email,
+  }) async {
+    final token = await AuthStorageService.carregarToken() ?? '';
+    await _post(
+      '/joc_lector/api/professor/repte/$repteId/email',
+      token: token,
+      body: {
+        if (token.isNotEmpty) 'token_docent': token,
+        'email': email.trim(),
+      },
+    );
+  }
+
   Future<List<RepteLector>> carregarReptesAlumne({
     required String token,
     required String appUid,
@@ -427,9 +456,12 @@ class OdooApiService {
   }
 
   Map<String, dynamic> _reptePayload(RepteLector repte) {
+    final parsedId = int.tryParse(repte.id);
+    final serverId = parsedId != null && repte.id.length < 10 ? parsedId : null;
     return {
-      'id': repte.id,
-      'repte_id': repte.id,
+      if (serverId != null) 'id': serverId,
+      if (serverId != null) 'repte_id': serverId,
+      if (serverId == null) 'client_id': repte.id,
       'titol': repte.titol,
       'name': repte.titol,
       'descripcio': repte.descripcio,
