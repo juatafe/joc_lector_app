@@ -8,7 +8,10 @@ import '../models/llibre_cataleg.dart';
 import '../services/cataleg_llibres_service.dart';
 
 class AfegirLlibrePage extends StatefulWidget {
-  const AfegirLlibrePage({super.key});
+  const AfegirLlibrePage({super.key, this.cercaInicial = '', this.ajuda = ''});
+
+  final String cercaInicial;
+  final String ajuda;
 
   @override
   State<AfegirLlibrePage> createState() => _AfegirLlibrePageState();
@@ -31,6 +34,17 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
   bool _cercantExtern = false;
   String _errorExtern = '';
   Timer? _debounceTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.cercaInicial.trim().isNotEmpty) {
+      _cercaController.text = widget.cercaInicial.trim();
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _buscar(_cercaController.text),
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -218,6 +232,16 @@ class _AfegirLlibrePageState extends State<AfegirLlibrePage> {
                   color: Color(0xFF3F7D58),
                 ),
                 const SizedBox(height: 24),
+                if (widget.ajuda.trim().isNotEmpty) ...[
+                  Card(
+                    color: const Color(0xFFE3EFE5),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(widget.ajuda),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 TextField(
                   controller: _cercaController,
                   decoration: const InputDecoration(

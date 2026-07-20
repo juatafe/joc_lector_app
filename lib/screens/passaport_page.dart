@@ -242,6 +242,10 @@ class _PassaportPageState extends State<PassaportPage> {
       return;
     }
 
+    await _incorporarLlibre(llibre);
+  }
+
+  Future<void> _incorporarLlibre(Llibre llibre) async {
     final ara = _araIso();
 
     final llibreNou = llibre.copyWith(
@@ -483,6 +487,7 @@ class _PassaportPageState extends State<PassaportPage> {
           llibres: List<Llibre>.from(_llibres),
           delegatedToken: widget.delegatedToken,
           delegatedStudentId: widget.alumneId,
+          onReadingAdded: _incorporarLlibre,
         ),
       ),
     );

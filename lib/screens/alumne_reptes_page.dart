@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../i18n/app_texts.dart';
 import '../models/llibre.dart';
 import '../models/repte_lector.dart';
+import '../presentation/bingo_condition_presenter.dart';
 import '../services/odoo_api_service.dart';
 import '../services/odoo_backend_config_service.dart';
 import '../services/reptes_storage_service.dart';
+import 'afegir_llibre_page.dart';
 
 class AlumneReptesPage extends StatefulWidget {
   const AlumneReptesPage({
@@ -14,12 +16,14 @@ class AlumneReptesPage extends StatefulWidget {
     required this.llibres,
     this.delegatedToken = '',
     this.delegatedStudentId = '',
+    this.onReadingAdded,
   });
 
   final String codiClasse;
   final List<Llibre> llibres;
   final String delegatedToken;
   final String delegatedStudentId;
+  final Future<void> Function(Llibre llibre)? onReadingAdded;
 
   @override
   State<AlumneReptesPage> createState() => _AlumneReptesPageState();
@@ -255,74 +259,260 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
   }
 
   Widget _buildBingo(RepteLector repte) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: repte.bingoCaselles.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-        childAspectRatio: 0.95,
-      ),
-      itemBuilder: (context, index) {
-        final casella = repte.bingoCaselles[index];
-        final completada = casella.completada;
-        final llibres = casella.llibres
-            .map((llibre) => llibre.titol)
-            .where((titol) => titol.trim().isNotEmpty)
-            .join(', ');
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth > 660 ? 660.0 : constraints.maxWidth;
+        final ratio = width >= 540 ? 1.35 : 0.95;
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(
+            width: width,
+            child: GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: repte.bingoCaselles.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: repte.bingoColumns.clamp(1, 5),
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                childAspectRatio: ratio,
+              ),
+              itemBuilder: (context, index) {
+                final casella = repte.bingoCaselles[index];
+                final completada = casella.completada;
+                final presentation = _statusPresentation(casella.estat);
 
-        return Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: completada
-                ? const Color(0xFFE3EFE5)
-                : const Color(0xFFFFFCF4),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: completada
-                  ? const Color(0xFF2F7D4F)
-                  : const Color(0xFFE1D8C5),
+                return Material(
+                  color: completada
+                      ? const Color(0xFFE3EFE5)
+                      : const Color(0xFFFFFCF4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    side: BorderSide(color: presentation.$2),
+                  ),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => _obrirCasella(repte, casella),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            presentation.$1,
+                            color: presentation.$2,
+                            size: 20,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            BingoConditionPresenter.text(casella),
+                            textAlign: TextAlign.center,
+                            maxLines: 4,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                completada
-                    ? Icons.check_circle_rounded
-                    : Icons.radio_button_unchecked_rounded,
-                color: completada
-                    ? const Color(0xFF2F7D4F)
-                    : const Color(0xFF9A8F7C),
-                size: 20,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                casella.titol,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (llibres.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(
-                  llibres,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10),
-                ),
-              ],
-            ],
           ),
         );
       },
+    );
+  }
+
+  (IconData, Color, String) _statusPresentation(String status) {
+    switch (status) {
+      case 'completed':
+        return (
+          Icons.check_circle_rounded,
+          const Color(0xFF2F7D4F),
+          'Completada',
+        );
+      case 'in_review':
+        return (
+          Icons.schedule_rounded,
+          const Color(0xFF9A6700),
+          'Pendent de revisió',
+        );
+      case 'needs_changes':
+        return (
+          Icons.warning_amber_rounded,
+          const Color(0xFFB45309),
+          'Cal completar',
+        );
+      case 'rejected':
+        return (
+          Icons.error_outline_rounded,
+          const Color(0xFFB42318),
+          'No acceptada',
+        );
+      default:
+        return (
+          Icons.radio_button_unchecked_rounded,
+          const Color(0xFF9A8F7C),
+          'Pendent',
+        );
+    }
+  }
+
+  Future<void> _obrirCasella(
+    RepteLector repte,
+    BingoCasellaRepte casella,
+  ) async {
+    final status = _statusPresentation(casella.estat);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Casella ${casella.ordre > 0 ? casella.ordre : repte.bingoCaselles.indexOf(casella) + 1}',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                BingoConditionPresenter.text(casella),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              if (casella.tipusCondicio == 'book' &&
+                  casella.llibres.isNotEmpty &&
+                  casella.llibres.first.autor.isNotEmpty)
+                Text(casella.llibres.first.autor),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Icon(status.$1, color: status.$2),
+                  const SizedBox(width: 8),
+                  Text(status.$3),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                casella.motiuEstat.isNotEmpty
+                    ? casella.motiuEstat
+                    : 'Esta casella es completarà quan una lectura compatible siga revisada i acceptada.',
+              ),
+              if (repte.bingoLinePoints > 0 || repte.bingoFullPoints > 0) ...[
+                const SizedBox(height: 8),
+                Text(
+                  [
+                    if (repte.bingoLinePoints > 0)
+                      '${repte.bingoLinePoints} punts per línia',
+                    if (repte.bingoFullPoints > 0)
+                      '${repte.bingoFullPoints} punts pel cartó complet',
+                  ].join(' · '),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ],
+              const SizedBox(height: 16),
+              if (casella.lecturaVinculada case final reading?)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.menu_book_rounded),
+                  title: Text('${reading['title'] ?? ''}'),
+                  subtitle: Text(
+                    '${reading['author'] ?? ''} · ${reading['validation_status'] ?? ''}',
+                  ),
+                )
+              else
+                const Text('Encara no hi ha cap lectura vinculada.'),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: widget.onReadingAdded == null
+                    ? null
+                    : () => _afegirDesDeCasella(sheetContext, casella),
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Afegir una lectura'),
+              ),
+              TextButton.icon(
+                onPressed: () => _mostrarCompatibles(sheetContext, casella),
+                icon: const Icon(Icons.library_books_rounded),
+                label: Text(
+                  'Vore lectures compatibles (${casella.lecturesCompatibles.length})',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _afegirDesDeCasella(
+    BuildContext sheetContext,
+    BingoCasellaRepte casella,
+  ) async {
+    Navigator.of(sheetContext).pop();
+    final book = casella.tipusCondicio == 'book' && casella.llibres.isNotEmpty
+        ? casella.llibres.first
+        : null;
+    final llibre = await Navigator.of(context).push<Llibre>(
+      MaterialPageRoute(
+        builder: (_) => AfegirLlibrePage(
+          cercaInicial: book?.titol ?? '',
+          ajuda: 'Objectiu: ${BingoConditionPresenter.text(casella)}',
+        ),
+      ),
+    );
+    if (llibre == null || widget.onReadingAdded == null) return;
+    await widget.onReadingAdded!(llibre);
+    await _carregarReptes();
+  }
+
+  void _mostrarCompatibles(
+    BuildContext sheetContext,
+    BingoCasellaRepte casella,
+  ) {
+    showDialog<void>(
+      context: sheetContext,
+      builder: (_) => AlertDialog(
+        title: const Text('Lectures compatibles'),
+        content: SizedBox(
+          width: 420,
+          child: casella.lecturesCompatibles.isEmpty
+              ? const Text('Encara no hi ha lectures compatibles.')
+              : ListView(
+                  shrinkWrap: true,
+                  children: casella.lecturesCompatibles.map((reading) {
+                    final validation = '${reading['validation_status'] ?? ''}';
+                    final compatible = reading['compatible'] != false;
+                    final label = !compatible
+                        ? 'No compatible'
+                        : {
+                                'acceptada': 'Compatible i acceptada',
+                                'pendent': 'Compatible però pendent',
+                                'no_acceptada': 'Compatible però rebutjada',
+                                'cal_completar': 'Compatible, cal completar',
+                              }[validation] ??
+                              'Compatible';
+                    return ListTile(
+                      title: Text('${reading['title'] ?? ''}'),
+                      subtitle: Text(label),
+                    );
+                  }).toList(),
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Tancar'),
+          ),
+        ],
+      ),
     );
   }
 }

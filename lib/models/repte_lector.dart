@@ -235,6 +235,15 @@ class BingoCasellaRepte {
     this.tipusCondicio = 'free',
     this.valorCondicio = '',
     this.obligatoria = true,
+    this.ordre = 0,
+    this.fila = 0,
+    this.columna = 0,
+    this.instruccio = '',
+    this.estat = 'pending',
+    this.motiuEstat = '',
+    this.lecturaVinculada,
+    this.lecturesCompatibles = const [],
+    this.dataCompletada = '',
   });
 
   final String id;
@@ -245,6 +254,15 @@ class BingoCasellaRepte {
   final String tipusCondicio;
   final String valorCondicio;
   final bool obligatoria;
+  final int ordre;
+  final int fila;
+  final int columna;
+  final String instruccio;
+  final String estat;
+  final String motiuEstat;
+  final Map<String, dynamic>? lecturaVinculada;
+  final List<Map<String, dynamic>> lecturesCompatibles;
+  final String dataCompletada;
 
   String? get configurationError {
     final value = valorCondicio.trim();
@@ -282,6 +300,18 @@ class BingoCasellaRepte {
       descripcio: descripcio ?? this.descripcio,
       llibres: llibres ?? this.llibres,
       completada: completada ?? this.completada,
+      tipusCondicio: tipusCondicio,
+      valorCondicio: valorCondicio,
+      obligatoria: obligatoria,
+      ordre: ordre,
+      fila: fila,
+      columna: columna,
+      instruccio: instruccio,
+      estat: estat,
+      motiuEstat: motiuEstat,
+      lecturaVinculada: lecturaVinculada,
+      lecturesCompatibles: lecturesCompatibles,
+      dataCompletada: dataCompletada,
     );
   }
 
@@ -299,6 +329,15 @@ class BingoCasellaRepte {
       'condition_type': tipusCondicio,
       'condition_value': valorCondicio,
       'required': obligatoria,
+      'order': ordre,
+      'row': fila,
+      'column': columna,
+      'instruction': instruccio,
+      'status': estat,
+      'status_reason': motiuEstat,
+      'linked_reading': lecturaVinculada,
+      'compatible_readings': lecturesCompatibles,
+      'completion_date': dataCompletada,
     };
   }
 
@@ -335,6 +374,26 @@ class BingoCasellaRepte {
       obligatoria: json.containsKey('required')
           ? _readBool(json['required'])
           : true,
+      ordre: _readInt(json['order'] ?? json['sequence']),
+      fila: _readInt(json['row']),
+      columna: _readInt(json['column']),
+      instruccio: _readString(json['instruction'] ?? json['title']),
+      estat: _readString(json['status']).isEmpty
+          ? (_readBool(json['completed']) ? 'completed' : 'pending')
+          : _readString(json['status']),
+      motiuEstat: _readString(json['status_reason']),
+      lecturaVinculada: json['linked_reading'] is Map
+          ? Map<String, dynamic>.from(json['linked_reading'] as Map)
+          : null,
+      lecturesCompatibles:
+          (json['reading_candidates'] ?? json['compatible_readings']) is List
+          ? ((json['reading_candidates'] ?? json['compatible_readings'])
+                    as List)
+                .whereType<Map>()
+                .map((item) => Map<String, dynamic>.from(item))
+                .toList()
+          : const [],
+      dataCompletada: _readString(json['completion_date']),
     );
   }
 }

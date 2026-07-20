@@ -10,10 +10,78 @@ import 'package:joc_lector/models/classe_lectora.dart';
 import 'package:joc_lector/models/llibre_cataleg.dart';
 import 'package:joc_lector/models/resultat_llibre_public.dart';
 import 'package:joc_lector/models/repte_lector.dart';
+import 'package:joc_lector/presentation/bingo_condition_presenter.dart';
 import 'package:joc_lector/services/cataleg_llibres_service.dart';
 import 'package:joc_lector/services/odoo_sync_service.dart';
 
 void main() {
+  test(
+    'Les caselles de bingo mostren condicions naturals i estat del servidor',
+    () {
+      final cell = BingoCasellaRepte.fromJson({
+        'id': 7,
+        'name': 'Casella 7',
+        'order': 7,
+        'row': 3,
+        'column': 1,
+        'condition_type': 'language',
+        'condition_value': 'val',
+        'status': 'in_review',
+        'status_reason': 'Hi ha una lectura compatible pendent de revisió.',
+        'compatible_readings': [
+          {
+            'id': 12,
+            'title': 'Tirant lo Blanc',
+            'validation_status': 'pendent',
+          },
+        ],
+      });
+
+      expect(BingoConditionPresenter.text(cell), 'Llig un llibre en valencià.');
+      expect(cell.ordre, 7);
+      expect(cell.fila, 3);
+      expect(cell.columna, 1);
+      expect(cell.estat, 'in_review');
+      expect(cell.lecturesCompatibles.single['id'], 12);
+    },
+  );
+
+  test('El bingo és consultable i no permet completar caselles manualment', () {
+    final source = File(
+      'lib/screens/alumne_reptes_page.dart',
+    ).readAsStringSync();
+    expect(source, contains('child: InkWell('));
+    expect(source, contains('onTap: () => _obrirCasella(repte, casella)'));
+    expect(source, contains("const Text('Afegir una lectura')"));
+    expect(source, isNot(contains('marcarCompletada')));
+  });
+
+  test('El presentador cobreix les condicions sense valors interns', () {
+    BingoCasellaRepte cell(String type, [String value = '']) =>
+        BingoCasellaRepte(
+          id: type,
+          titol: 'Casella 1',
+          tipusCondicio: type,
+          valorCondicio: value,
+        );
+    expect(
+      BingoConditionPresenter.text(cell('poetry')),
+      'Llig un llibre de poesia.',
+    );
+    expect(
+      BingoConditionPresenter.text(cell('min_pages', '105')),
+      contains('105 pàgines'),
+    );
+    expect(
+      BingoConditionPresenter.text(cell('recommendation', 'teacher')),
+      isNot(contains('teacher')),
+    );
+    expect(
+      BingoConditionPresenter.text(cell('free', 'Llig davall d’un arbre.')),
+      'Llig davall d’un arbre.',
+    );
+  });
+
   test('Llibre migra camps nous del passaport lector', () {
     final llibre = Llibre.fromJson({
       'titol': 'Wonder',
