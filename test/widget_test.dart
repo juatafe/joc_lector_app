@@ -202,6 +202,37 @@ void main() {
     expect(repte.participationCount, 3);
   });
 
+  test('Bingo conserva mida, tipus de casella i premis independents', () {
+    final repte = RepteLector.fromJson({
+      'id': 9,
+      'name': 'Bingo 4x4',
+      'tipus': 'bingo',
+      'bingo_rows': 4,
+      'bingo_columns': 4,
+      'bingo_line_enabled': true,
+      'bingo_line_points': 30,
+      'bingo_full_enabled': true,
+      'bingo_full_points': 120,
+      'bingo_caselles': [
+        {
+          'id': 1,
+          'name': 'En valencià',
+          'condition_type': 'language',
+          'condition_value': 'val',
+          'required': true,
+        },
+      ],
+    });
+
+    expect(repte.bingoRows * repte.bingoColumns, 16);
+    expect(repte.bingoLineEnabled, isTrue);
+    expect(repte.bingoFullEnabled, isTrue);
+    expect(repte.bingoLinePoints, 30);
+    expect(repte.bingoFullPoints, 120);
+    expect(repte.bingoCaselles.single.tipusCondicio, 'language');
+    expect(repte.toJson()['bingo_columns'], 4);
+  });
+
   testWidgets('L\'app mostra el selector de rols', (WidgetTester tester) async {
     await tester.pumpWidget(const JocLectorApp());
 

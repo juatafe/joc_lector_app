@@ -232,6 +232,9 @@ class BingoCasellaRepte {
     this.descripcio = '',
     this.llibres = const [],
     this.completada = false,
+    this.tipusCondicio = 'free',
+    this.valorCondicio = '',
+    this.obligatoria = true,
   });
 
   final String id;
@@ -239,6 +242,9 @@ class BingoCasellaRepte {
   final String descripcio;
   final List<LlibreRepte> llibres;
   final bool completada;
+  final String tipusCondicio;
+  final String valorCondicio;
+  final bool obligatoria;
 
   BingoCasellaRepte copyWith({
     String? id,
@@ -264,6 +270,9 @@ class BingoCasellaRepte {
       'llibres': llibres.map((llibre) => llibre.toJson()).toList(),
       'llibre_ids': llibres.map((llibre) => llibre.id).toList(),
       'completada': completada,
+      'condition_type': tipusCondicio,
+      'condition_value': valorCondicio,
+      'required': obligatoria,
     };
   }
 
@@ -293,6 +302,13 @@ class BingoCasellaRepte {
       completada: _readBool(
         json['completada'] ?? json['completed'] ?? json['done'],
       ),
+      tipusCondicio: _readString(json['condition_type']).isEmpty
+          ? 'free'
+          : _readString(json['condition_type']),
+      valorCondicio: _readString(json['condition_value']),
+      obligatoria: json.containsKey('required')
+          ? _readBool(json['required'])
+          : true,
     );
   }
 }
@@ -322,6 +338,19 @@ class RepteLector {
     this.publishedAt = '',
     this.finishedAt = '',
     this.participationCount = 0,
+    this.bingoRows = 3,
+    this.bingoColumns = 3,
+    this.bingoLineEnabled = true,
+    this.bingoLinePoints = 25,
+    this.bingoLineAwardMode = 'first',
+    this.bingoLineScope = 'class',
+    this.bingoFullEnabled = true,
+    this.bingoFullPoints = 100,
+    this.bingoFullAwardMode = 'first',
+    this.bingoFullScope = 'class',
+    this.bingoLineRows = true,
+    this.bingoLineColumns = true,
+    this.bingoLineDiagonals = true,
   });
 
   final String id;
@@ -347,6 +376,19 @@ class RepteLector {
   final String publishedAt;
   final String finishedAt;
   final int participationCount;
+  final int bingoRows;
+  final int bingoColumns;
+  final bool bingoLineEnabled;
+  final int bingoLinePoints;
+  final String bingoLineAwardMode;
+  final String bingoLineScope;
+  final bool bingoFullEnabled;
+  final int bingoFullPoints;
+  final String bingoFullAwardMode;
+  final String bingoFullScope;
+  final bool bingoLineRows;
+  final bool bingoLineColumns;
+  final bool bingoLineDiagonals;
 
   RepteLector copyWith({
     String? id,
@@ -397,6 +439,19 @@ class RepteLector {
       publishedAt: publishedAt ?? this.publishedAt,
       finishedAt: finishedAt ?? this.finishedAt,
       participationCount: participationCount ?? this.participationCount,
+      bingoRows: bingoRows,
+      bingoColumns: bingoColumns,
+      bingoLineEnabled: bingoLineEnabled,
+      bingoLinePoints: bingoLinePoints,
+      bingoLineAwardMode: bingoLineAwardMode,
+      bingoLineScope: bingoLineScope,
+      bingoFullEnabled: bingoFullEnabled,
+      bingoFullPoints: bingoFullPoints,
+      bingoFullAwardMode: bingoFullAwardMode,
+      bingoFullScope: bingoFullScope,
+      bingoLineRows: bingoLineRows,
+      bingoLineColumns: bingoLineColumns,
+      bingoLineDiagonals: bingoLineDiagonals,
     );
   }
 
@@ -432,6 +487,19 @@ class RepteLector {
       'published_at': publishedAt,
       'finished_at': finishedAt,
       'participation_count': participationCount,
+      'bingo_rows': bingoRows,
+      'bingo_columns': bingoColumns,
+      'bingo_line_enabled': bingoLineEnabled,
+      'bingo_line_points': bingoLinePoints,
+      'bingo_line_award_mode': bingoLineAwardMode,
+      'bingo_line_scope': bingoLineScope,
+      'bingo_full_enabled': bingoFullEnabled,
+      'bingo_full_points': bingoFullPoints,
+      'bingo_full_award_mode': bingoFullAwardMode,
+      'bingo_full_scope': bingoFullScope,
+      'bingo_line_rows': bingoLineRows,
+      'bingo_line_columns': bingoLineColumns,
+      'bingo_line_diagonals': bingoLineDiagonals,
     };
   }
 
@@ -502,6 +570,41 @@ class RepteLector {
       participationCount: _readInt(
         json['participation_count'] ?? json['participationCount'],
       ),
+      bingoRows: _readInt(json['bingo_rows']) > 0
+          ? _readInt(json['bingo_rows'])
+          : 3,
+      bingoColumns: _readInt(json['bingo_columns']) > 0
+          ? _readInt(json['bingo_columns'])
+          : 3,
+      bingoLineEnabled: json.containsKey('bingo_line_enabled')
+          ? _readBool(json['bingo_line_enabled'])
+          : true,
+      bingoLinePoints: _readInt(json['bingo_line_points']),
+      bingoLineAwardMode: _readString(json['bingo_line_award_mode']).isEmpty
+          ? 'first'
+          : _readString(json['bingo_line_award_mode']),
+      bingoLineScope: _readString(json['bingo_line_scope']).isEmpty
+          ? 'class'
+          : _readString(json['bingo_line_scope']),
+      bingoFullEnabled: json.containsKey('bingo_full_enabled')
+          ? _readBool(json['bingo_full_enabled'])
+          : true,
+      bingoFullPoints: _readInt(json['bingo_full_points']),
+      bingoFullAwardMode: _readString(json['bingo_full_award_mode']).isEmpty
+          ? 'first'
+          : _readString(json['bingo_full_award_mode']),
+      bingoFullScope: _readString(json['bingo_full_scope']).isEmpty
+          ? 'class'
+          : _readString(json['bingo_full_scope']),
+      bingoLineRows:
+          !json.containsKey('bingo_line_rows') ||
+          _readBool(json['bingo_line_rows']),
+      bingoLineColumns:
+          !json.containsKey('bingo_line_columns') ||
+          _readBool(json['bingo_line_columns']),
+      bingoLineDiagonals:
+          !json.containsKey('bingo_line_diagonals') ||
+          _readBool(json['bingo_line_diagonals']),
     );
   }
 

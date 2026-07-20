@@ -630,12 +630,26 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
   DateTime? _dataInici;
   DateTime? _dataFi;
   String _modeBingo = ModeCompletatRepte.linia;
+  int _bingoRows = 3;
+  int _bingoColumns = 3;
+  bool _bingoLineEnabled = true;
+  bool _bingoFullEnabled = true;
+  bool _bingoLineRows = true;
+  bool _bingoLineColumns = true;
+  bool _bingoLineDiagonals = true;
+  String _bingoLineAwardMode = 'first';
+  String _bingoFullAwardMode = 'first';
+  String _bingoLineScope = 'class';
+  String _bingoFullScope = 'class';
+  final _bingoLinePointsController = TextEditingController(text: '25');
+  final _bingoFullPointsController = TextEditingController(text: '100');
   String _condicioPeriode = ModeCompletatRepte.periodeLecturaRevisada;
   String _modeColleccio = ModeCompletatRepte.totes;
   String _modeLecturesConcretes = ModeCompletatRepte.totes;
   final List<_FitaDraft> _fitesGimcana = [_FitaDraft()];
   final List<TextEditingController> _bingoControllers = [];
   final List<List<LlibreCataleg>> _bingoLlibres = [];
+  final List<String> _bingoTipus = [];
   final List<LlibreCataleg> _llibresObjectiu = [];
 
   @override
@@ -653,6 +667,8 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     _criteriPersonalitzatController.dispose();
     _accioPersonalitzadaController.dispose();
     _evidenciaPersonalitzadaController.dispose();
+    _bingoLinePointsController.dispose();
+    _bingoFullPointsController.dispose();
     for (final fita in _fitesGimcana) {
       fita.dispose();
     }
@@ -677,6 +693,19 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     _tipusSeleccionat = inicial.tipus;
     _dataInici = DateTime.tryParse(inicial.dataInici);
     _dataFi = DateTime.tryParse(inicial.dataFi);
+    _bingoRows = inicial.bingoRows;
+    _bingoColumns = inicial.bingoColumns;
+    _bingoLineEnabled = inicial.bingoLineEnabled;
+    _bingoFullEnabled = inicial.bingoFullEnabled;
+    _bingoLineRows = inicial.bingoLineRows;
+    _bingoLineColumns = inicial.bingoLineColumns;
+    _bingoLineDiagonals = inicial.bingoLineDiagonals;
+    _bingoLineAwardMode = inicial.bingoLineAwardMode;
+    _bingoFullAwardMode = inicial.bingoFullAwardMode;
+    _bingoLineScope = inicial.bingoLineScope;
+    _bingoFullScope = inicial.bingoFullScope;
+    _bingoLinePointsController.text = inicial.bingoLinePoints.toString();
+    _bingoFullPointsController.text = inicial.bingoFullPoints.toString();
     _llibresObjectiu.addAll(
       inicial.llibresObjectiu.map(
         (llibre) => LlibreCataleg(
@@ -706,6 +735,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
               )
               .toList(),
         );
+        _bingoTipus.add(casella.tipusCondicio);
       }
     }
   }
@@ -775,9 +805,66 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     for (final text in casellesInicials) {
       _bingoControllers.add(TextEditingController(text: text));
       _bingoLlibres.add([]);
+      _bingoTipus.add('free');
     }
 
     _casellesBingoController.text = casellesInicials.join(', ');
+  }
+
+  Future<void> _canviarMidaBingo(int rows, int columns) async {
+    final total = rows * columns;
+    if (total < _bingoControllers.length) {
+      if ((widget.inicial?.participationCount ?? 0) > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              "No es pot reduir: este bingo ja té progrés de l'alumnat.",
+            ),
+          ),
+        );
+        return;
+      }
+      final configured = _bingoControllers
+          .skip(total)
+          .where((c) => c.text.trim().isNotEmpty)
+          .length;
+      final accept = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Reduir el cartó?'),
+          content: Text(
+            'La nova mida eliminarà ${_bingoControllers.length - total} caselles. '
+            '$configured estan configurades. No hi ha progrés registrat.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel·lar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Continuar'),
+            ),
+          ],
+        ),
+      );
+      if (accept != true) return;
+    }
+    setState(() {
+      while (_bingoControllers.length > total) {
+        _bingoControllers.removeLast().dispose();
+        _bingoLlibres.removeLast();
+        _bingoTipus.removeLast();
+      }
+      while (_bingoControllers.length < total) {
+        _bingoControllers.add(TextEditingController());
+        _bingoLlibres.add([]);
+        _bingoTipus.add('free');
+      }
+      _bingoRows = rows;
+      _bingoColumns = columns;
+      _objectiuController.text = '$total';
+    });
   }
 
   LlibreRepte _llibreRepte(LlibreCataleg llibre) {
@@ -1055,6 +1142,19 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
       publishedAt: widget.inicial?.publishedAt ?? '',
       finishedAt: widget.inicial?.finishedAt ?? '',
       participationCount: widget.inicial?.participationCount ?? 0,
+      bingoRows: _bingoRows,
+      bingoColumns: _bingoColumns,
+      bingoLineEnabled: _bingoLineEnabled,
+      bingoLinePoints: int.tryParse(_bingoLinePointsController.text) ?? 0,
+      bingoLineAwardMode: _bingoLineAwardMode,
+      bingoLineScope: _bingoLineScope,
+      bingoFullEnabled: _bingoFullEnabled,
+      bingoFullPoints: int.tryParse(_bingoFullPointsController.text) ?? 0,
+      bingoFullAwardMode: _bingoFullAwardMode,
+      bingoFullScope: _bingoFullScope,
+      bingoLineRows: _bingoLineRows,
+      bingoLineColumns: _bingoLineColumns,
+      bingoLineDiagonals: _bingoLineDiagonals,
     );
 
     Navigator.of(context).pop(repte);
@@ -1074,6 +1174,8 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
             : titol,
         descripcio: titol,
         llibres: _bingoLlibres[index].map(_llibreRepte).toList(),
+        tipusCondicio: _bingoTipus[index],
+        valorCondicio: titol,
       );
     });
   }
@@ -1867,80 +1969,248 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
         return [
           _textAjuda(AppTexts.repteBingoExplicacio),
           const SizedBox(height: 12),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _bingoControllers.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: 0.78,
-            ),
-            itemBuilder: (context, index) {
-              final llibres = _bingoLlibres[index];
-              return DecoratedBox(
-                decoration: BoxDecoration(
-                  color: JocColors.card,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: JocColors.green.withValues(alpha: 0.22),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _bingoControllers[index],
-                          maxLines: 2,
-                          textAlign: TextAlign.center,
-                          decoration: InputDecoration(
-                            labelText:
-                                '${AppTexts.repteCasellaBingo} ${index + 1}',
-                            border: const OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      OutlinedButton.icon(
-                        onPressed: () => _seleccionarLlibresCasella(index),
-                        icon: const Icon(Icons.menu_book_rounded, size: 16),
-                        label: Text(
-                          llibres.isEmpty ? 'Llibres' : '${llibres.length}',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+          const Text(
+            'Mida del cartó',
+            style: TextStyle(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 12),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(
-                value: ModeCompletatRepte.linia,
-                label: Text(AppTexts.repteCompletarLinia),
-                icon: Icon(Icons.view_week_rounded),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final size in const [3, 4, 5])
+                ChoiceChip(
+                  label: Text('$size × $size — ${size * size} caselles'),
+                  selected: _bingoRows == size && _bingoColumns == size,
+                  onSelected: (_) => _canviarMidaBingo(size, size),
+                ),
+              DropdownButton<int>(
+                value: _bingoRows,
+                items: [2, 3, 4, 5, 6]
+                    .map(
+                      (v) =>
+                          DropdownMenuItem(value: v, child: Text('$v files')),
+                    )
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) _canviarMidaBingo(v, _bingoColumns);
+                },
               ),
-              ButtonSegment(
-                value: ModeCompletatRepte.cartoComplet,
-                label: Text(AppTexts.repteCompletarCarto),
-                icon: Icon(Icons.grid_on_rounded),
+              DropdownButton<int>(
+                value: _bingoColumns,
+                items: [2, 3, 4, 5, 6]
+                    .map(
+                      (v) => DropdownMenuItem(
+                        value: v,
+                        child: Text('$v columnes'),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) _canviarMidaBingo(_bingoRows, v);
+                },
               ),
             ],
-            selected: {_modeBingo},
-            onSelectionChanged: (value) {
-              setState(() => _modeBingo = value.first);
-            },
+          ),
+          Text('Total: ${_bingoRows * _bingoColumns} caselles'),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) => GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _bingoControllers.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: constraints.maxWidth < 480 ? 2 : _bingoColumns,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                childAspectRatio: 0.78,
+              ),
+              itemBuilder: (context, index) {
+                final llibres = _bingoLlibres[index];
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: JocColors.card,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: JocColors.green.withValues(alpha: 0.22),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _bingoControllers[index],
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            decoration: InputDecoration(
+                              labelText:
+                                  '${AppTexts.repteCasellaBingo} ${index + 1}',
+                              border: const OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        DropdownButton<String>(
+                          isExpanded: true,
+                          value: _bingoTipus[index],
+                          items:
+                              const {
+                                    'book': 'Llibre concret',
+                                    'genre': 'Gènere',
+                                    'author': 'Autor/a',
+                                    'language': 'Idioma',
+                                    'min_pages': 'Mínim pàgines',
+                                    'comic': 'Còmic',
+                                    'poetry': 'Poesia',
+                                    'recommendation': 'Recomanació',
+                                    'free': 'Condició lliure',
+                                  }.entries
+                                  .map(
+                                    (e) => DropdownMenuItem(
+                                      value: e.key,
+                                      child: Text(e.value),
+                                    ),
+                                  )
+                                  .toList(),
+                          onChanged: (v) =>
+                              setState(() => _bingoTipus[index] = v ?? 'free'),
+                        ),
+                        const SizedBox(height: 6),
+                        OutlinedButton.icon(
+                          onPressed: () => _seleccionarLlibresCasella(index),
+                          icon: const Icon(Icons.menu_book_rounded, size: 16),
+                          label: Text(
+                            llibres.isEmpty ? 'Llibres' : '${llibres.length}',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
           const SizedBox(height: 12),
-          _textAjuda(
-            _modeBingo == ModeCompletatRepte.linia
-                ? AppTexts.repteAjudaBingoLinia
-                : AppTexts.repteAjudaBingoCarto,
+          SwitchListTile(
+            value: _bingoLineEnabled,
+            onChanged: (v) => setState(() => _bingoLineEnabled = v),
+            title: const Text('Premi per completar una línia'),
+          ),
+          if (_bingoLineEnabled) ...[
+            TextFormField(
+              controller: _bingoLinePointsController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Punts',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            DropdownButtonFormField<String>(
+              initialValue: _bingoLineAwardMode,
+              decoration: const InputDecoration(labelText: 'Modalitat'),
+              items: const [
+                DropdownMenuItem(
+                  value: 'all',
+                  child: Text('Totes les persones'),
+                ),
+                DropdownMenuItem(
+                  value: 'first',
+                  child: Text('Només la primera persona'),
+                ),
+              ],
+              onChanged: (v) =>
+                  setState(() => _bingoLineAwardMode = v ?? 'first'),
+            ),
+            if (_bingoLineAwardMode == 'first')
+              DropdownButtonFormField<String>(
+                initialValue: _bingoLineScope,
+                decoration: const InputDecoration(
+                  labelText: 'Àmbit de competició',
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'class', child: Text('Cada classe')),
+                  DropdownMenuItem(value: 'centre', child: Text('Centre')),
+                  DropdownMenuItem(
+                    value: 'challenge',
+                    child: Text('Tot el repte'),
+                  ),
+                ],
+                onChanged: (v) =>
+                    setState(() => _bingoLineScope = v ?? 'class'),
+              ),
+            Wrap(
+              children: [
+                FilterChip(
+                  label: const Text('Files'),
+                  selected: _bingoLineRows,
+                  onSelected: (v) => setState(() => _bingoLineRows = v),
+                ),
+                FilterChip(
+                  label: const Text('Columnes'),
+                  selected: _bingoLineColumns,
+                  onSelected: (v) => setState(() => _bingoLineColumns = v),
+                ),
+                FilterChip(
+                  label: const Text('Diagonals'),
+                  selected: _bingoLineDiagonals,
+                  onSelected: (v) => setState(() => _bingoLineDiagonals = v),
+                ),
+              ],
+            ),
+          ],
+          SwitchListTile(
+            value: _bingoFullEnabled,
+            onChanged: (v) => setState(() => _bingoFullEnabled = v),
+            title: const Text('Premi per completar tot el cartó'),
+          ),
+          if (_bingoFullEnabled) ...[
+            TextFormField(
+              controller: _bingoFullPointsController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Punts',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            DropdownButtonFormField<String>(
+              initialValue: _bingoFullAwardMode,
+              decoration: const InputDecoration(labelText: 'Modalitat'),
+              items: const [
+                DropdownMenuItem(
+                  value: 'all',
+                  child: Text('Totes les persones'),
+                ),
+                DropdownMenuItem(
+                  value: 'first',
+                  child: Text('Només la primera persona'),
+                ),
+              ],
+              onChanged: (v) =>
+                  setState(() => _bingoFullAwardMode = v ?? 'first'),
+            ),
+            if (_bingoFullAwardMode == 'first')
+              DropdownButtonFormField<String>(
+                initialValue: _bingoFullScope,
+                decoration: const InputDecoration(
+                  labelText: 'Àmbit de competició',
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'class', child: Text('Cada classe')),
+                  DropdownMenuItem(value: 'centre', child: Text('Centre')),
+                  DropdownMenuItem(
+                    value: 'challenge',
+                    child: Text('Tot el repte'),
+                  ),
+                ],
+                onChanged: (v) =>
+                    setState(() => _bingoFullScope = v ?? 'class'),
+              ),
+          ],
+          const SizedBox(height: 8),
+          const Text(
+            "Modalitat predeterminada: primera persona de cada classe. "
+            "L'adjudicació es resol al servidor i cada fita només es cobra una vegada.",
           ),
         ];
       case TipusRepte.personalitzat:
