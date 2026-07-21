@@ -487,6 +487,12 @@ class _TarjaRepte extends StatelessWidget {
                   ),
                 ),
               ],
+              const SizedBox(height: 8),
+              Text(
+                'Bonificació del repte · ${_puntuacio(repte).lines.join(' · ')} · '
+                'Màxim: ${_puntuacio(repte).maximumPoints} punts',
+                style: const TextStyle(fontSize: 12),
+              ),
               const SizedBox(height: 12),
               if (repte.tipus == TipusRepte.bingo)
                 Text(
@@ -646,6 +652,16 @@ class _TarjaRepte extends StatelessWidget {
       default:
         return '';
     }
+  }
+
+  ChallengeScorePreview _puntuacio(RepteLector repte) {
+    final items = repte.tipus == TipusRepte.atrapaBandera
+        ? repte.fites.length
+        : repte.objectiu;
+    return ChallengeScoringRules.preview(
+      type: repte.tipus,
+      requiredItems: items,
+    );
   }
 }
 
