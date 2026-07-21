@@ -414,6 +414,7 @@ class RepteLector {
     this.dataCreacio = '',
     this.fites = const [],
     this.etiquetesObjectiu = const [],
+    this.readingsPerCategory = 1,
     this.llibresObjectiuIds = const [],
     this.llibresObjectiu = const [],
     this.bingoCaselles = const [],
@@ -452,6 +453,7 @@ class RepteLector {
   final String dataCreacio;
   final List<FitaRepte> fites;
   final List<String> etiquetesObjectiu;
+  final int readingsPerCategory;
   final List<String> llibresObjectiuIds;
   final List<LlibreRepte> llibresObjectiu;
   final List<BingoCasellaRepte> bingoCaselles;
@@ -509,6 +511,7 @@ class RepteLector {
     String? dataCreacio,
     List<FitaRepte>? fites,
     List<String>? etiquetesObjectiu,
+    int? readingsPerCategory,
     List<String>? llibresObjectiuIds,
     List<LlibreRepte>? llibresObjectiu,
     List<BingoCasellaRepte>? bingoCaselles,
@@ -534,6 +537,7 @@ class RepteLector {
       dataCreacio: dataCreacio ?? this.dataCreacio,
       fites: fites ?? this.fites,
       etiquetesObjectiu: etiquetesObjectiu ?? this.etiquetesObjectiu,
+      readingsPerCategory: readingsPerCategory ?? this.readingsPerCategory,
       llibresObjectiuIds: llibresObjectiuIds ?? this.llibresObjectiuIds,
       llibresObjectiu: llibresObjectiu ?? this.llibresObjectiu,
       bingoCaselles: bingoCaselles ?? this.bingoCaselles,
@@ -575,6 +579,7 @@ class RepteLector {
       'dataCreacio': dataCreacio,
       'fites': fites.map((fita) => fita.toJson()).toList(),
       'etiquetesObjectiu': etiquetesObjectiu,
+      'readings_per_category': readingsPerCategory,
       'llibresObjectiuIds': llibresObjectiuIds,
       'llibre_ids': llibresObjectiuIds,
       'llibresObjectiu': llibresObjectiu
@@ -654,6 +659,9 @@ class RepteLector {
       etiquetesObjectiu: _llistaStrings(
         json['etiquetesObjectiu'] ?? json['etiquetes'] ?? json['tags'],
       ),
+      readingsPerCategory: _readInt(
+        json['readings_per_category'] ?? json['lectures_per_categoria'],
+      ).clamp(1, 3),
       llibresObjectiuIds: llibresObjectiuIds.isNotEmpty
           ? llibresObjectiuIds
           : llibresObjectiu.map((llibre) => llibre.id).toList(),

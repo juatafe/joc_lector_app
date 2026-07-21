@@ -551,6 +551,7 @@ class OdooApiService {
           .toList(),
       'fites': repte.fites.map((fita) => fita.toJson()).toList(),
       'etiquetes': repte.etiquetesObjectiu,
+      'readings_per_category': repte.readingsPerCategory,
     };
   }
 

@@ -953,6 +953,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
   final _descripcioController = TextEditingController();
   final _objectiuController = TextEditingController(text: '3');
   final _etiquetesController = TextEditingController();
+  final _altraCategoriaController = TextEditingController();
   final _llibresObjectiuController = TextEditingController();
   final _preguntaEnigmaController = TextEditingController();
   final _respostaEnigmaController = TextEditingController();
@@ -984,6 +985,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
   final Map<int, String> _bingoErrors = {};
   String _condicioPeriode = ModeCompletatRepte.periodeLecturaRevisada;
   String _modeColleccio = ModeCompletatRepte.totes;
+  int _lecturesPerCategoria = 1;
   String _modeLecturesConcretes = ModeCompletatRepte.totes;
   final List<_FitaDraft> _fitesGimcana = [_FitaDraft()];
   final List<TextEditingController> _bingoControllers = [];
@@ -997,6 +999,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     _descripcioController.dispose();
     _objectiuController.dispose();
     _etiquetesController.dispose();
+    _altraCategoriaController.dispose();
     _llibresObjectiuController.dispose();
     _preguntaEnigmaController.dispose();
     _respostaEnigmaController.dispose();
@@ -1028,6 +1031,8 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     _titolController.text = inicial.titol;
     _descripcioController.text = inicial.descripcio;
     _objectiuController.text = inicial.objectiu.toString();
+    _etiquetesController.text = inicial.etiquetesObjectiu.join(', ');
+    _lecturesPerCategoria = inicial.readingsPerCategory;
     _tipusSeleccionat = inicial.tipus;
     _dataInici = DateTime.tryParse(inicial.dataInici);
     _dataFi = DateTime.tryParse(inicial.dataFi);
@@ -1110,6 +1115,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
       _modeBingo = ModeCompletatRepte.linia;
       _condicioPeriode = ModeCompletatRepte.periodeLecturaRevisada;
       _modeColleccio = ModeCompletatRepte.totes;
+      _lecturesPerCategoria = 1;
       _modeLecturesConcretes = ModeCompletatRepte.totes;
       _prepararBingo();
 
@@ -1126,11 +1132,54 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
   }
 
   List<String> _separarValors(String text) {
-    return text
-        .split(',')
-        .map((valor) => valor.trim())
-        .where((valor) => valor.isNotEmpty)
-        .toList();
+    final resultat = <String>[];
+    final claus = <String>{};
+    for (final raw in text.split(',')) {
+      final valor = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+      final clau = valor.toLowerCase();
+      if (valor.isNotEmpty && claus.add(clau)) resultat.add(valor);
+    }
+    return resultat;
+  }
+
+  static const _categoriesHabituals = [
+    'Còmic',
+    'Autora',
+    'Valencià',
+    'Poesia',
+    'Misteri',
+    'Clàssic',
+    'Biografia',
+    'Ciència-ficció',
+    'Aventura',
+    'Teatre',
+  ];
+
+  void _actualitzarCategories(Iterable<String> categories) {
+    _etiquetesController.text = _separarValors(
+      categories.join(', '),
+    ).join(', ');
+  }
+
+  void _alternarCategoria(String categoria, bool seleccionada) {
+    final categories = _separarValors(_etiquetesController.text);
+    categories.removeWhere(
+      (item) => item.toLowerCase() == categoria.toLowerCase(),
+    );
+    if (seleccionada) categories.add(categoria);
+    setState(() => _actualitzarCategories(categories));
+  }
+
+  void _afegirAltraCategoria() {
+    final categoria = _altraCategoriaController.text.trim();
+    if (categoria.isEmpty) return;
+    setState(() {
+      _actualitzarCategories([
+        ..._separarValors(_etiquetesController.text),
+        categoria,
+      ]);
+      _altraCategoriaController.clear();
+    });
   }
 
   void _prepararBingo() {
@@ -1267,6 +1316,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
 
   bool get _mostraObjectiu {
     return _tipusSeleccionat != TipusRepte.periode &&
+        _tipusSeleccionat != TipusRepte.colleccio &&
         _tipusSeleccionat != TipusRepte.enigma &&
         _tipusSeleccionat != TipusRepte.atrapaBandera &&
         _tipusSeleccionat != TipusRepte.bingo;
@@ -1439,6 +1489,13 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
 
   void _guardar() {
     if (!_formKey.currentState!.validate()) return;
+    if (_tipusSeleccionat == TipusRepte.colleccio &&
+        _separarValors(_etiquetesController.text).isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Selecciona almenys una categoria.')),
+      );
+      return;
+    }
     final bingoError = _validarBingo();
     if (bingoError != null) {
       ScaffoldMessenger.of(
@@ -1454,6 +1511,9 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
         : _tipusSeleccionat == TipusRepte.lecturesConcretes &&
               _llibresObjectiu.isNotEmpty
         ? _llibresObjectiu.length
+        : _tipusSeleccionat == TipusRepte.colleccio
+        ? _separarValors(_etiquetesController.text).length *
+              _lecturesPerCategoria
         : _tipusSeleccionat == TipusRepte.personalitzat &&
               _objectiuController.text.trim().isEmpty
         ? 1
@@ -1488,6 +1548,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
       dataCreacio: DateTime.now().toIso8601String(),
       fites: _crearFites(objectiu),
       etiquetesObjectiu: etiquetesObjectiu,
+      readingsPerCategory: _lecturesPerCategoria,
       llibresObjectiuIds: _llibresObjectiu.map((llibre) => llibre.id).toList(),
       llibresObjectiu: _llibresObjectiu.map(_llibreRepte).toList(),
       bingoCaselles: _crearCasellesBingo(),
@@ -2227,10 +2288,17 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
   List<Widget> _resumConfiguracio() {
     switch (_tipusSeleccionat) {
       case TipusRepte.colleccio:
+        final categories = _separarValors(_etiquetesController.text);
+        return [
+          _resumFila(AppTexts.repteResumEtiquetes, categories.join(', ')),
+          _resumFila('Lectures per categoria', '$_lecturesPerCategoria'),
+          _resumFila(
+            'Total mínim',
+            '${categories.length * _lecturesPerCategoria} lectures',
+          ),
+        ];
       case TipusRepte.lecturesConcretes:
-        final valors = _tipusSeleccionat == TipusRepte.colleccio
-            ? _separarValors(_etiquetesController.text)
-            : _llibresObjectiu.isNotEmpty
+        final valors = _llibresObjectiu.isNotEmpty
             ? _llibresObjectiu.map((llibre) => llibre.titol).toList()
             : _separarValors(_llibresObjectiuController.text);
         return [
@@ -2270,6 +2338,10 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
   }
 
   String get _objectiuResum {
+    if (_tipusSeleccionat == TipusRepte.colleccio) {
+      return '${_separarValors(_etiquetesController.text).length * _lecturesPerCategoria}';
+    }
+
     if (_tipusSeleccionat == TipusRepte.atrapaBandera) {
       return '${_fitesGimcana.length}';
     }
@@ -2294,11 +2366,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     var requiredItems = int.tryParse(_objectiuController.text.trim()) ?? 0;
     if (_tipusSeleccionat == TipusRepte.colleccio) {
       final categories = _separarValors(_etiquetesController.text).length;
-      if (_modeColleccio == ModeCompletatRepte.totes) {
-        requiredItems = categories;
-      } else if (categories > 0) {
-        requiredItems = requiredItems.clamp(0, categories);
-      }
+      requiredItems = categories * _lecturesPerCategoria;
     } else if (_tipusSeleccionat == TipusRepte.lecturesConcretes) {
       final books = _llibresObjectiu.isNotEmpty
           ? _llibresObjectiu.length
@@ -2424,34 +2492,89 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
         return [
           _textAjuda(AppTexts.repteColleccioDescripcio),
           const SizedBox(height: 12),
-          TextFormField(
-            controller: _etiquetesController,
-            decoration: const InputDecoration(
-              labelText: AppTexts.repteEtiquetesCategories,
-              hintText: AppTexts.repteEtiquetesHint,
-              border: OutlineInputBorder(),
-              prefixIcon: Icon(Icons.local_offer_rounded),
-            ),
+          const Text(
+            'Categories',
+            style: TextStyle(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _categoriesHabituals.map((categoria) {
+              final seleccionada = _separarValors(
+                _etiquetesController.text,
+              ).any((item) => item.toLowerCase() == categoria.toLowerCase());
+              return FilterChip(
+                label: Text(categoria),
+                selected: seleccionada,
+                onSelected: (value) => _alternarCategoria(categoria, value),
+              );
+            }).toList(),
           ),
           const SizedBox(height: 12),
-          _textAjuda(_descripcioAutomaticaRepte),
-          const SizedBox(height: 12),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(
-                value: ModeCompletatRepte.totes,
-                label: Text(AppTexts.repteCompletarTotesCategories),
-                icon: Icon(Icons.done_all_rounded),
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _altraCategoriaController,
+                  decoration: const InputDecoration(
+                    labelText: 'Altra categoria',
+                    hintText: 'Escriu-la només si no està en la llista',
+                    border: OutlineInputBorder(),
+                  ),
+                  onFieldSubmitted: (_) => _afegirAltraCategoria(),
+                ),
               ),
-              ButtonSegment(
-                value: ModeCompletatRepte.minim,
-                label: Text(AppTexts.repteCompletarMinim),
-                icon: Icon(Icons.flag_rounded),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                tooltip: 'Afegir categoria',
+                onPressed: _afegirAltraCategoria,
+                icon: const Icon(Icons.add),
               ),
             ],
-            selected: {_modeColleccio},
-            onSelectionChanged: (value) {
-              setState(() => _modeColleccio = value.first);
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Lectures necessàries per categoria',
+            style: TextStyle(fontWeight: FontWeight.w800),
+          ),
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Reduir',
+                onPressed: _lecturesPerCategoria > 1
+                    ? () => setState(() => _lecturesPerCategoria--)
+                    : null,
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text(
+                '$_lecturesPerCategoria',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              IconButton(
+                tooltip: 'Augmentar',
+                onPressed: _lecturesPerCategoria < 3
+                    ? () => setState(() => _lecturesPerCategoria++)
+                    : null,
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ],
+          ),
+          _textAjuda(
+            'Indica quantes lectures haurà de validar l’alumnat en cadascuna de les categories.',
+          ),
+          const SizedBox(height: 8),
+          Builder(
+            builder: (context) {
+              final categories = _separarValors(
+                _etiquetesController.text,
+              ).length;
+              final total = categories * _lecturesPerCategoria;
+              return _textAjuda(
+                categories == 0
+                    ? 'Selecciona almenys una categoria.'
+                    : 'Caldrà validar $_lecturesPerCategoria ${_lecturesPerCategoria == 1 ? 'lectura' : 'lectures'} de cadascuna de les $categories ${categories == 1 ? 'categoria' : 'categories'}.\nTotal mínim: $total ${total == 1 ? 'lectura' : 'lectures'}.\nCada lectura comptarà en una única categoria d’este repte.',
+              );
             },
           ),
           const SizedBox(height: 12),
