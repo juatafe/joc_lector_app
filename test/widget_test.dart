@@ -60,7 +60,7 @@ void main() {
     );
   });
 
-  test('Conserva esborranys explícits i deduplica per client uid', () {
+  test('No conserva ni tan sols esborranys locals de classes docents', () {
     const draft = ClasseLectora(
       nom: 'Pendent',
       curs: '3r',
@@ -81,8 +81,8 @@ void main() {
       TeacherClassesRepository.reconcile(
         cached: const [draft],
         remote: const [],
-      ).single.syncState,
-      'pending',
+      ),
+      isEmpty,
     );
     final synced = TeacherClassesRepository.reconcile(
       cached: const [draft],
@@ -142,14 +142,22 @@ void main() {
     expect(source, isNot(contains('connectarAmbCodiCentre')));
   });
 
-  test('La portada no duplica el llistat i Progrés obri espai lector', () {
+  test('El detall centralitza els codis i acaba en Progrés lector', () {
     final home = File(
       'lib/screens/professor_classe_detall_page.dart',
+    ).readAsStringSync();
+    final codes = File(
+      'lib/screens/professor_alumnes_page.dart',
     ).readAsStringSync();
     final progress = File(
       'lib/screens/professor_progres_page.dart',
     ).readAsStringSync();
-    expect(home, isNot(contains("// Llistat d'alumnat")));
+    expect(home, isNot(contains("Llistat d'alumnat")));
+    expect(home, contains('AppTexts.classeCodisAlumnat'));
+    expect(home, contains("total == 1 ? '1 codi individual'"));
+    expect(codes, contains('AppTexts.llistatCodisAlumnat'));
+    expect(codes, contains('Copiar codi individual'));
+    expect(codes, contains("alumne.actiu ? 'Actiu'"));
     expect(progress, contains("label: const Text('Vore espai lector')"));
     expect(progress, contains('TeacherStudentSpacePage(session: session)'));
   });

@@ -69,13 +69,10 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
   }
 
   Future<void> _carregarClasses() async {
-    final cached = await _repository.getCachedTeacherClasses();
     if (mounted) {
       setState(() {
-        _classes
-          ..clear()
-          ..addAll(cached);
-        _carregant = cached.isEmpty;
+        _classes.clear();
+        _carregant = true;
         _actualitzant = true;
         _errorActualitzacio = '';
       });
@@ -96,9 +93,8 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
       setState(() {
         _carregant = false;
         _actualitzant = false;
-        _errorActualitzacio = cached.isEmpty
-            ? 'No s’han pogut carregar les classes.'
-            : 'No hem pogut actualitzar les classes. Estàs veient l’última informació disponible.';
+        _classes.clear();
+        _errorActualitzacio = 'No s’han pogut carregar les classes.';
       });
     }
   }
@@ -451,10 +447,8 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
       return;
     }
 
-    setState(() {
-      _classes.removeAt(index);
-    });
-
+    // Do not mutate the local list optimistically. The successful server
+    // deletion is always followed by a fresh authoritative snapshot.
     await _carregarClasses();
   }
 

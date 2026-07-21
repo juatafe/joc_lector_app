@@ -71,6 +71,17 @@ class ClassesStorageService {
     await prefs.setString(_key, data);
   }
 
+  static Future<void> eliminarCachesDocent() async {
+    final prefs = await SharedPreferences.getInstance();
+    final teacherKeys = prefs
+        .getKeys()
+        .where((key) => key == _key || key.startsWith('${_key}_v2_'))
+        .toList();
+    for (final key in teacherKeys) {
+      await prefs.remove(key);
+    }
+  }
+
   static Future<List<ClasseLectora>> carregarClassesCentre(
     String centreId,
   ) async {

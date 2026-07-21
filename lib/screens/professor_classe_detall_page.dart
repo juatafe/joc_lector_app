@@ -218,6 +218,10 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
     return resultat.replaceAll(RegExp(r'[^A-Z0-9]'), '');
   }
 
+  String _resumCodis(int total) {
+    return total == 1 ? '1 codi individual' : '$total codis individuals';
+  }
+
   void _obrirAlumnes() {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -461,8 +465,8 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
 
                 JocActionCard(
                   icon: Icons.badge_rounded,
-                  title: AppTexts.classeCodisLectura,
-                  subtitle: '${classe.totalAlumnes} codis individuals',
+                  title: AppTexts.classeCodisAlumnat,
+                  subtitle: _resumCodis(classe.totalAlumnes),
                   onTap: _obrirAlumnes,
                 ),
 
@@ -509,6 +513,7 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
                   icon: Icons.bar_chart_rounded,
                   title: AppTexts.classeProgresLector,
                   subtitle: AppTexts.classeProgresLectorSub,
+                  bottomMargin: 0,
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
@@ -517,8 +522,6 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
                     );
                   },
                 ),
-
-                const SizedBox(height: 24),
               ],
             ),
     );

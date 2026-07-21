@@ -12,6 +12,7 @@ class JocActionCard extends StatelessWidget {
     this.badge,
     this.danger = false,
     this.warning = false,
+    this.bottomMargin = 14,
   });
 
   final IconData icon;
@@ -21,6 +22,7 @@ class JocActionCard extends StatelessWidget {
   final int? badge;
   final bool danger;
   final bool warning;
+  final double bottomMargin;
 
   Color get _mainColor {
     if (danger) return JocColors.danger;
@@ -41,7 +43,7 @@ class JocActionCard extends StatelessWidget {
     return Card(
       color: _backgroundColor,
       elevation: 0,
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: EdgeInsets.only(bottom: bottomMargin),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
         side: BorderSide(
@@ -65,11 +67,7 @@ class JocActionCard extends StatelessWidget {
                       shape: BoxShape.circle,
                       color: _mainColor.withValues(alpha: 0.13),
                     ),
-                    child: Icon(
-                      icon,
-                      color: _mainColor,
-                      size: 30,
-                    ),
+                    child: Icon(icon, color: _mainColor, size: 30),
                   ),
                   if (hasBadge)
                     Positioned(
@@ -104,26 +102,22 @@ class JocActionCard extends StatelessWidget {
                     Text(
                       title,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: JocColors.darkGreen,
-                            fontWeight: FontWeight.w800,
-                          ),
+                        color: JocColors.darkGreen,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Colors.black54,
-                          ),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.copyWith(color: Colors.black54),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: _mainColor,
-                size: 30,
-              ),
+              Icon(Icons.chevron_right_rounded, color: _mainColor, size: 30),
             ],
           ),
         ),

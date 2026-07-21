@@ -208,9 +208,9 @@ class DocentAuthService {
   }
 
   Future<List<ClasseLectora>> carregarClassesProfessor() async {
-    final data = await client.postJson(
-      '/joc_lector/api/professor/classes',
-      body: const {},
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    final data = await client.getJson(
+      '/joc_lector/api/professor/classes?_ts=$timestamp',
       autenticat: true,
     );
 
@@ -234,8 +234,10 @@ class DocentAuthService {
     final classeIdNet = classeId.trim();
     final codiNet = codiClasse.trim();
 
-    if (classeIdNet.isEmpty && codiNet.isEmpty) {
-      throw const ApiClientException('No s\'ha pogut identificar la classe.');
+    if (classeIdNet.isEmpty) {
+      throw const ApiClientException(
+        'Esta classe no té un identificador vàlid del servidor. Actualitza la llista.',
+      );
     }
 
     final body = <String, dynamic>{};

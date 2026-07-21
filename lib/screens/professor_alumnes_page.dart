@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../models/classe_lectora.dart';
+import '../i18n/app_texts.dart';
 import '../services/classes_storage_service.dart';
 import '../services/docent_auth_service.dart';
 import '../services/delegated_student_service.dart';
@@ -69,6 +70,18 @@ class _ProfessorAlumnesPageState extends State<ProfessorAlumnesPage> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Llistat de codis copiat.')));
+  }
+
+  Future<void> _copiarCodi(AlumneClasse alumne) async {
+    await Clipboard.setData(ClipboardData(text: alumne.codiAcces));
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Codi copiat: ${alumne.codiAcces}')));
+  }
+
+  String _estatAlumne(AlumneClasse alumne) {
+    return alumne.actiu ? 'Actiu' : 'Pendent d’activació';
   }
 
   String _htmlEscape(String value) {
@@ -240,7 +253,7 @@ $etiquetes
     return Scaffold(
       backgroundColor: const Color(0xFFF7F3E8),
       appBar: AppBar(
-        title: const Text('Codis de l\'alumnat'),
+        title: const Text(AppTexts.llistatCodisAlumnat),
         backgroundColor: const Color(0xFFF7F3E8),
         actions: [
           IconButton(
@@ -326,7 +339,10 @@ $etiquetes
                                 child: Text(ordre),
                               ),
                               title: Text(alumne.usuariApp),
-                              subtitle: Text(alumne.etiqueta),
+                              subtitle: Text(
+                                '${alumne.codiAcces}\n${_estatAlumne(alumne)}',
+                              ),
+                              isThreeLine: true,
                               trailing: PopupMenuButton<String>(
                                 tooltip: 'Accions de l’alumne',
                                 onSelected: (value) {
@@ -334,6 +350,8 @@ $etiquetes
                                     _obrirEspaiLector(alumne);
                                   } else if (value == 'credential') {
                                     _mostrarCredencial(context, alumne);
+                                  } else if (value == 'copy') {
+                                    _copiarCodi(alumne);
                                   } else if (value == 'regenerate') {
                                     _regenerarCodi(alumne);
                                   }
@@ -342,6 +360,10 @@ $etiquetes
                                   PopupMenuItem(
                                     value: 'space',
                                     child: Text('Vore espai lector'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'copy',
+                                    child: Text('Copiar codi individual'),
                                   ),
                                   PopupMenuItem(
                                     value: 'credential',

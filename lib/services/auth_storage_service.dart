@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/docent_session.dart';
+import 'classes_storage_service.dart';
 
 class AuthStorageService {
   static const _storage = FlutterSecureStorage();
@@ -43,6 +44,7 @@ class AuthStorageService {
 
   static Future<void> eliminarSessio() async {
     await _eliminarRaw();
+    await ClassesStorageService.eliminarCachesDocent();
   }
 
   static Future<bool> estaLogat() async {

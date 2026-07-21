@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../models/classe_lectora.dart';
 import 'auth_storage_service.dart';
 import 'classes_storage_service.dart';
@@ -36,6 +38,20 @@ class TeacherClassesRepository {
             const DocentAuthService().carregarClassesProfessor)();
 
     final result = reconcile(cached: cached, remote: remote);
+    final remoteIds = result.map((item) => item.serverId).toSet();
+    final removedIds = cached
+        .where((item) => !remoteIds.contains(item.serverId))
+        .map(
+          (item) =>
+              item.serverId.isEmpty ? 'local:${item.codi}' : item.serverId,
+        )
+        .toList();
+    debugPrint(
+      '[teacher-classes] local_before=${cached.length} '
+      'server_count=${result.length} '
+      'server_ids=${result.map((item) => item.serverId).toList()} '
+      'removed_local_ids=$removedIds',
+    );
     await ClassesStorageService.guardarCacheDocentInstitucional(
       identity,
       result,
@@ -47,20 +63,15 @@ class TeacherClassesRepository {
     required List<ClasseLectora> cached,
     required List<ClasseLectora> remote,
   }) {
+    // Odoo is the only source of truth for institutional teacher classes.
+    // Keep the argument for diagnostics/tests, but never merge local records.
     final byServerId = <String, ClasseLectora>{};
     for (final item in remote) {
-      if (item.serverId.isNotEmpty) byServerId[item.serverId] = item;
+      if (item.serverId.isNotEmpty) {
+        byServerId[item.serverId] = item;
+      }
     }
-    final pending = cached.where((item) => item.pendentSincronitzacio);
-    final result = <ClasseLectora>[
-      ...byServerId.values,
-      ...pending.where(
-        (draft) =>
-            draft.clientUid.isEmpty ||
-            !byServerId.values.any((item) => item.clientUid == draft.clientUid),
-      ),
-    ];
-    return result;
+    return List<ClasseLectora>.unmodifiable(byServerId.values);
   }
 
   Future<List<ClasseLectora>> refreshTeacherClasses() => syncTeacherClasses();

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
@@ -45,7 +46,11 @@ class ApiClient {
     bool autenticat = true,
   }) async {
     final headers = await _headers(autenticat: autenticat);
-    final response = await http.get(_uri(path), headers: headers);
+    headers['Cache-Control'] = 'no-cache, no-store';
+    headers['Pragma'] = 'no-cache';
+    final uri = _uri(path);
+    _logRequest(uri, headers);
+    final response = await http.get(uri, headers: headers);
 
     return _decodeResponse(response);
   }
@@ -65,6 +70,17 @@ class ApiClient {
     }
 
     return headers;
+  }
+
+  void _logRequest(Uri uri, Map<String, String> headers) {
+    final authorization = headers['Authorization'] ?? '';
+    final token = authorization.startsWith('Bearer ')
+        ? authorization.substring(7)
+        : '';
+    final hint = token.length > 6 ? token.substring(token.length - 6) : token;
+    debugPrint(
+      '[api] GET $uri auth=${hint.isEmpty ? 'session' : 'token:...$hint'}',
+    );
   }
 
   Map<String, dynamic> _decodeResponse(http.Response response) {

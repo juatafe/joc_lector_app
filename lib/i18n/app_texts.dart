@@ -536,9 +536,8 @@ class AppTexts {
   static const classeLecturesRevisades = 'Lectures revisades:';
   static const classePaginesValidades = 'Pàgines validades:';
   static const classeAccesRapid = 'Accés ràpid';
-  static const classeCodisLectura = 'Codis de lectura';
-  static const classeCodisLecturaSub =
-      'Gestionar codis individuals de l\'alumnat';
+  static const classeCodisAlumnat = 'Codis de l\'alumnat';
+  static const llistatCodisAlumnat = 'Llistat de codis de l\'alumnat';
   static const classeLecturesRevisar = 'Lectures per revisar';
   static const classeLecturesRevisarSub = 'Consulta les evidències pendents';
   static const classeLecturesPendentsCount = 'lectures esperant revisió';
@@ -551,7 +550,6 @@ class AppTexts {
       'Vore evolució detallada de cada lector';
   static const classeCatalog = 'Catàleg de llibres';
   static const classeCatalogSub = 'Ressenyes validades i anònimes';
-  static const classeAlumnatLlistat = 'Llistat d\'alumnat';
   static const classeSenseDades =
       'Encara no hi ha lectures registrades en esta classe.';
   static const classeCodiCopiat = 'Codi de classe copiat:';
