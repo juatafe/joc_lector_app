@@ -293,42 +293,67 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
               ),
               itemBuilder: (context, index) {
                 final casella = repte.bingoCaselles[index];
+                final posicio = repte.bingoPosicio(index);
                 final completada = casella.completada;
                 final presentation = _statusPresentation(casella.estat);
 
-                return Material(
-                  color: completada
-                      ? const Color(0xFFE3EFE5)
-                      : const Color(0xFFFFFCF4),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: BorderSide(color: presentation.$2),
-                  ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () => _obrirCasella(repte, casella),
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            presentation.$1,
-                            color: presentation.$2,
-                            size: 20,
+                return Semantics(
+                  button: true,
+                  label:
+                      'Fila ${posicio.fila}, columna ${posicio.columna}. '
+                      '${BingoConditionPresenter.text(casella)}. '
+                      'Estat ${presentation.$3.toLowerCase()}.',
+                  child: ExcludeSemantics(
+                    child: Material(
+                      color: completada
+                          ? const Color(0xFFE3EFE5)
+                          : const Color(0xFFFFFCF4),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        side: BorderSide(color: presentation.$2),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => _obrirCasella(repte, casella),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                posicio.etiqueta,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: presentation.$2,
+                                ),
+                              ),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      presentation.$1,
+                                      color: presentation.$2,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      BingoConditionPresenter.text(casella),
+                                      textAlign: TextAlign.center,
+                                      maxLines: 3,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            BingoConditionPresenter.text(casella),
-                            textAlign: TextAlign.center,
-                            maxLines: 4,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -381,86 +406,113 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
     BingoCasellaRepte casella,
   ) async {
     final status = _statusPresentation(casella.estat);
+    final index = repte.bingoCaselles.indexOf(casella);
+    final posicio = repte.bingoPosicio(index);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Casella ${casella.ordre > 0 ? casella.ordre : repte.bingoCaselles.indexOf(casella) + 1}',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                BingoConditionPresenter.text(casella),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              if (casella.tipusCondicio == 'book' &&
-                  casella.llibres.isNotEmpty &&
-                  casella.llibres.first.autor.isNotEmpty)
-                Text(casella.llibres.first.autor),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Icon(status.$1, color: status.$2),
-                  const SizedBox(width: 8),
-                  Text(status.$3),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                casella.motiuEstat.isNotEmpty
-                    ? casella.motiuEstat
-                    : 'Esta casella es completarà quan una lectura compatible siga revisada i acceptada.',
-              ),
-              if (repte.bingoLinePoints > 0 || repte.bingoFullPoints > 0) ...[
-                const SizedBox(height: 8),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.9,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  [
-                    if (repte.bingoLinePoints > 0)
-                      '${repte.bingoLinePoints} punts per línia',
-                    if (repte.bingoFullPoints > 0)
-                      '${repte.bingoFullPoints} punts pel cartó complet',
-                  ].join(' · '),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  posicio.titol,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  posicio.resum,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 16),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          BingoConditionPresenter.text(casella),
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        if (casella.tipusCondicio == 'book' &&
+                            casella.llibres.isNotEmpty &&
+                            casella.llibres.first.autor.isNotEmpty)
+                          Text(casella.llibres.first.autor),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Icon(status.$1, color: status.$2),
+                            const SizedBox(width: 8),
+                            Flexible(child: Text(status.$3)),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          casella.motiuEstat.isNotEmpty
+                              ? casella.motiuEstat
+                              : 'Esta casella es completarà quan una lectura compatible siga revisada i acceptada.',
+                        ),
+                        if (repte.bingoLinePoints > 0 ||
+                            repte.bingoFullPoints > 0) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            [
+                              if (repte.bingoLinePoints > 0)
+                                '${repte.bingoLinePoints} punts per línia',
+                              if (repte.bingoFullPoints > 0)
+                                '${repte.bingoFullPoints} punts pel cartó complet',
+                            ].join(' · '),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        if (casella.lecturaVinculada case final reading?)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.menu_book_rounded),
+                            title: Text('${reading['title'] ?? ''}'),
+                            subtitle: Text(
+                              '${reading['author'] ?? ''} · ${reading['validation_status'] ?? ''}',
+                            ),
+                          )
+                        else
+                          const Text('Encara no hi ha cap lectura vinculada.'),
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: widget.onReadingAdded == null
+                              ? null
+                              : () => _afegirDesDeCasella(
+                                  sheetContext,
+                                  repte,
+                                  casella,
+                                ),
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text(
+                            'Registrar una lectura per a esta casella',
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: () =>
+                              _mostrarCompatibles(sheetContext, repte, casella),
+                          icon: const Icon(Icons.library_books_rounded),
+                          label: Text(
+                            'Triar entre les meues lectures (${casella.lecturesCompatibles.length})',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
-              const SizedBox(height: 16),
-              if (casella.lecturaVinculada case final reading?)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.menu_book_rounded),
-                  title: Text('${reading['title'] ?? ''}'),
-                  subtitle: Text(
-                    '${reading['author'] ?? ''} · ${reading['validation_status'] ?? ''}',
-                  ),
-                )
-              else
-                const Text('Encara no hi ha cap lectura vinculada.'),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: widget.onReadingAdded == null
-                    ? null
-                    : () => _afegirDesDeCasella(sheetContext, repte, casella),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Registrar una lectura per a esta casella'),
-              ),
-              TextButton.icon(
-                onPressed: () =>
-                    _mostrarCompatibles(sheetContext, repte, casella),
-                icon: const Icon(Icons.library_books_rounded),
-                label: Text(
-                  'Triar entre les meues lectures (${casella.lecturesCompatibles.length})',
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

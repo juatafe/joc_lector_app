@@ -814,36 +814,61 @@ class _VistaPreviaReptePage extends StatelessWidget {
                 ),
                 itemBuilder: (context, index) {
                   final cell = repte.bingoCaselles[index];
-                  return InkWell(
-                    onTap: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => AlertDialog(
-                        title: Text('Casella ${index + 1}'),
-                        content: Text(_textCasella(cell)),
-                      ),
-                    ),
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Casella ${index + 1}',
-                              style: Theme.of(context).textTheme.labelSmall,
-                            ),
-                            const SizedBox(height: 6),
-                            Expanded(
-                              child: Text(
-                                _textCasella(cell),
-                                maxLines: 6,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
+                  final posicio = repte.bingoPosicio(index);
+                  final estat = cell.completada ? 'completada' : 'pendent';
+                  return Semantics(
+                    button: true,
+                    label:
+                        'Fila ${posicio.fila}, columna ${posicio.columna}. '
+                        '${_textCasella(cell)}. Estat $estat.',
+                    child: ExcludeSemantics(
+                      child: InkWell(
+                        onTap: () => showDialog<void>(
+                          context: context,
+                          builder: (_) => AlertDialog(
+                            title: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(posicio.titol),
+                                Text(
+                                  posicio.resum,
+                                  style: Theme.of(context).textTheme.bodySmall,
                                 ),
-                              ),
+                              ],
                             ),
-                          ],
+                            content: Text(_textCasella(cell)),
+                          ),
+                        ),
+                        child: Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  posicio.etiqueta,
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                ),
+                                const SizedBox(height: 6),
+                                Expanded(
+                                  child: Text(
+                                    _textCasella(cell),
+                                    maxLines: 6,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -1565,6 +1590,8 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     final tipus = _bingoTipus[index];
     final llibres = _bingoLlibres[index];
     final controller = _bingoControllers[index];
+    final fila = (index ~/ _bingoColumns) + 1;
+    final columna = (index % _bingoColumns) + 1;
     TextFormField textField(
       String label, {
       bool numeric = false,
@@ -1580,8 +1607,12 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     );
     final widgets = <Widget>[
       Text(
-        'Casella ${index + 1}',
+        'F$fila · C$columna',
         style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      Text(
+        'Casella ${index + 1} de ${_bingoControllers.length}',
+        style: const TextStyle(fontSize: 11, color: Colors.black54),
       ),
       DropdownButton<String>(
         isExpanded: true,

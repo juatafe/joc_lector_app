@@ -193,16 +193,40 @@ void main() {
     },
   );
 
+  test(
+    'La posició del bingo usa coordenades del servidor i graella lògica',
+    () {
+      final repte = RepteLector.fromJson({
+        'id': 1,
+        'name': 'Cartó',
+        'tipus': 'bingo',
+        'grid_columns': 3,
+        'bingo_caselles': List.generate(
+          9,
+          (index) => {
+            'id': index + 1,
+            'order': index + 1,
+            'name': 'Casella ${index + 1}',
+            if (index == 4) 'row': 9,
+            if (index == 4) 'column': 8,
+          },
+        ),
+      });
+
+      expect(repte.bingoPosicio(0).titol, 'Fila 1 · Columna 1');
+      expect(repte.bingoPosicio(3).etiqueta, 'F2 · C1');
+      expect(repte.bingoPosicio(8).resum, 'Casella 9 de 9');
+      expect(repte.bingoPosicio(4).titol, 'Fila 9 · Columna 8');
+    },
+  );
+
   test('El bingo és consultable i no permet completar caselles manualment', () {
     final source = File(
       'lib/screens/alumne_reptes_page.dart',
     ).readAsStringSync();
     expect(source, contains('child: InkWell('));
     expect(source, contains('onTap: () => _obrirCasella(repte, casella)'));
-    expect(
-      source,
-      contains("const Text('Registrar una lectura per a esta casella')"),
-    );
+    expect(source, contains('Registrar una lectura per a esta casella'));
     expect(source, contains('Triar entre les meues lectures'));
     expect(source, contains('Navigator.of(dialogContext).pop()'));
     expect(source, contains('vincularLecturaCasella'));

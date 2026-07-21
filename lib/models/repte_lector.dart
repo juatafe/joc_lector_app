@@ -374,9 +374,11 @@ class BingoCasellaRepte {
       obligatoria: json.containsKey('required')
           ? _readBool(json['required'])
           : true,
-      ordre: _readInt(json['order'] ?? json['sequence']),
-      fila: _readInt(json['row']),
-      columna: _readInt(json['column']),
+      ordre: _readInt(json['order'] ?? json['position'] ?? json['sequence']),
+      fila: _readInt(json['row'] ?? json['grid_row'] ?? json['fila']),
+      columna: _readInt(
+        json['column'] ?? json['grid_column'] ?? json['columna'],
+      ),
       instruccio: _readString(json['instruction'] ?? json['title']),
       estat: _readString(json['status']).isEmpty
           ? (_readBool(json['completed']) ? 'completed' : 'pending')
@@ -474,6 +476,25 @@ class RepteLector {
   final bool bingoLineRows;
   final bool bingoLineColumns;
   final bool bingoLineDiagonals;
+
+  BingoCasellaPosicio bingoPosicio(int index) {
+    final casella = bingoCaselles[index];
+    final columnesLogiques = bingoColumns > 0 ? bingoColumns : 1;
+    final ordreIndex =
+        casella.ordre > 0 && casella.ordre <= bingoCaselles.length
+        ? casella.ordre - 1
+        : index;
+    return BingoCasellaPosicio(
+      fila: casella.fila > 0
+          ? casella.fila
+          : (ordreIndex ~/ columnesLogiques) + 1,
+      columna: casella.columna > 0
+          ? casella.columna
+          : (ordreIndex % columnesLogiques) + 1,
+      numero: ordreIndex + 1,
+      total: bingoCaselles.length,
+    );
+  }
 
   RepteLector copyWith({
     String? id,
@@ -658,8 +679,8 @@ class RepteLector {
       bingoRows: _readInt(json['bingo_rows']) > 0
           ? _readInt(json['bingo_rows'])
           : 3,
-      bingoColumns: _readInt(json['bingo_columns']) > 0
-          ? _readInt(json['bingo_columns'])
+      bingoColumns: _readInt(json['bingo_columns'] ?? json['grid_columns']) > 0
+          ? _readInt(json['bingo_columns'] ?? json['grid_columns'])
           : 3,
       bingoLineEnabled: json.containsKey('bingo_line_enabled')
           ? _readBool(json['bingo_line_enabled'])
@@ -733,6 +754,24 @@ class RepteLector {
         )
         .toList();
   }
+}
+
+class BingoCasellaPosicio {
+  const BingoCasellaPosicio({
+    required this.fila,
+    required this.columna,
+    required this.numero,
+    required this.total,
+  });
+
+  final int fila;
+  final int columna;
+  final int numero;
+  final int total;
+
+  String get titol => 'Fila $fila · Columna $columna';
+  String get resum => 'Casella $numero de $total';
+  String get etiqueta => 'F$fila · C$columna';
 }
 
 String _readString(dynamic value) {
