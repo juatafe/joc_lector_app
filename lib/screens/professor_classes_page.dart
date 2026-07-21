@@ -6,8 +6,8 @@ import 'package:flutter/services.dart';
 import '../models/classe_lectora.dart';
 import '../services/auth_storage_service.dart';
 import '../services/centre_storage_service.dart';
-import '../services/classes_storage_service.dart';
 import '../services/docent_auth_service.dart';
+import '../services/teacher_classes_repository.dart';
 import 'professor_classe_detall_page.dart';
 import '../i18n/app_texts.dart';
 import 'professor_validacions_page.dart';
@@ -23,6 +23,9 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
   final List<ClasseLectora> _classes = [];
   bool _carregant = true;
   bool _creantClasse = false;
+  bool _actualitzant = false;
+  String _errorActualitzacio = '';
+  final _repository = const TeacherClassesRepository();
   static const _maxAlumnesPerClasse = 40;
   static const _maxClassesPerProfessor = 10;
 
@@ -66,79 +69,38 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
   }
 
   Future<void> _carregarClasses() async {
-    final classesLocals = await ClassesStorageService.carregarClasses();
-    List<ClasseLectora> classes;
+    final cached = await _repository.getCachedTeacherClasses();
+    if (mounted) {
+      setState(() {
+        _classes
+          ..clear()
+          ..addAll(cached);
+        _carregant = cached.isEmpty;
+        _actualitzant = true;
+        _errorActualitzacio = '';
+      });
+    }
 
     try {
-      final classesServidor = await const DocentAuthService()
-          .carregarClassesProfessor();
-      classes = _fusionarClasses(classesLocals, classesServidor);
-      await ClassesStorageService.guardarClasses(classes);
+      final classes = await _repository.syncTeacherClasses();
+      if (!mounted) return;
+      setState(() {
+        _classes
+          ..clear()
+          ..addAll(classes);
+        _carregant = false;
+        _actualitzant = false;
+      });
     } catch (_) {
-      classes = classesLocals;
+      if (!mounted) return;
+      setState(() {
+        _carregant = false;
+        _actualitzant = false;
+        _errorActualitzacio = cached.isEmpty
+            ? 'No s’han pogut carregar les classes.'
+            : 'No hem pogut actualitzar les classes. Estàs veient l’última informació disponible.';
+      });
     }
-
-    if (!mounted) return;
-
-    setState(() {
-      _classes
-        ..clear()
-        ..addAll(classes);
-      _carregant = false;
-    });
-  }
-
-  Future<void> _guardarClasses() async {
-    await ClassesStorageService.guardarClasses(_classes);
-  }
-
-  List<ClasseLectora> _fusionarClasses(
-    List<ClasseLectora> locals,
-    List<ClasseLectora> servidor,
-  ) {
-    final resultat = [...locals];
-
-    for (final remota in servidor) {
-      final index = resultat.indexWhere(
-        (local) => _mateixaClasse(local, remota),
-      );
-
-      if (index == -1) {
-        resultat.add(remota);
-        continue;
-      }
-
-      final local = resultat[index];
-      resultat[index] = remota.copyWith(
-        alumnes: remota.alumnes.isNotEmpty ? remota.alumnes : local.alumnes,
-        alumneCount: remota.alumnes.isNotEmpty
-            ? remota.alumnes.length
-            : remota.alumneCount ?? local.alumneCount ?? local.alumnes.length,
-        codi: remota.codi.isNotEmpty ? remota.codi : local.codi,
-        dataCreacio: remota.dataCreacio.isNotEmpty
-            ? remota.dataCreacio
-            : local.dataCreacio,
-        centreId: remota.centreId.isNotEmpty ? remota.centreId : local.centreId,
-        docentEmail: remota.docentEmail.isNotEmpty
-            ? remota.docentEmail
-            : local.docentEmail,
-      );
-    }
-
-    return resultat;
-  }
-
-  bool _mateixaClasse(ClasseLectora a, ClasseLectora b) {
-    if (a.serverId.isNotEmpty && b.serverId.isNotEmpty) {
-      return a.serverId == b.serverId;
-    }
-
-    if (a.codi.trim().isNotEmpty && b.codi.trim().isNotEmpty) {
-      return a.codi.trim().toUpperCase() == b.codi.trim().toUpperCase();
-    }
-
-    return _netejaCodi(a.nom) == _netejaCodi(b.nom) &&
-        _netejaCodi(a.curs) == _netejaCodi(b.curs);
   }
 
   String _generarCodiClasse() {
@@ -408,7 +370,7 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
       _classes.add(classeAmbVincle);
     });
 
-    await _guardarClasses();
+    await _carregarClasses();
 
     if (!mounted) return;
 
@@ -482,14 +444,18 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
         codiClasse: classe.codi,
       );
     } catch (_) {
-      // Si el servidor no suporta encara l'eliminació, esborrem localment.
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No s’ha pogut eliminar la classe.')),
+      );
+      return;
     }
 
     setState(() {
       _classes.removeAt(index);
     });
 
-    await _guardarClasses();
+    await _carregarClasses();
   }
 
   void _obrirValidacions(ClasseLectora classe) {
@@ -501,12 +467,13 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
     );
   }
 
-  void _obrirDetallClasse(ClasseLectora classe) {
-    Navigator.of(context).push(
+  Future<void> _obrirDetallClasse(ClasseLectora classe) async {
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ProfessorClasseDetallPage(classe: classe),
       ),
     );
+    await _carregarClasses();
   }
 
   String _formatData(String iso) {
@@ -530,12 +497,28 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
       appBar: AppBar(
         title: const Text(AppTexts.classesTitle),
         backgroundColor: const Color(0xFFF7F3E8),
+        actions: [
+          IconButton(
+            onPressed: _actualitzant ? null : _carregarClasses,
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: 'Actualitzar',
+          ),
+        ],
       ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: _carregant
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(),
+                      SizedBox(height: 16),
+                      Text('Carregant les teues classes…'),
+                    ],
+                  ),
+                )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -557,6 +540,23 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 24),
+                    if (_actualitzant) ...[
+                      const LinearProgressIndicator(),
+                      const SizedBox(height: 6),
+                      const Text('Actualitzant classes…'),
+                    ],
+                    if (_errorActualitzacio.isNotEmpty) ...[
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.cloud_off_rounded),
+                          title: Text(_errorActualitzacio),
+                          trailing: TextButton(
+                            onPressed: _carregarClasses,
+                            child: const Text('Tornar-ho a provar'),
+                          ),
+                        ),
+                      ),
+                    ],
                     Expanded(
                       child: _classes.isEmpty
                           ? const Center(
@@ -565,70 +565,74 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
                                 textAlign: TextAlign.center,
                               ),
                             )
-                          : ListView.builder(
-                              itemCount: _classes.length,
-                              itemBuilder: (context, index) {
-                                final classe = _classes[index];
+                          : RefreshIndicator(
+                              onRefresh: _carregarClasses,
+                              child: ListView.builder(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                itemCount: _classes.length,
+                                itemBuilder: (context, index) {
+                                  final classe = _classes[index];
 
-                                return Card(
-                                  child: ListTile(
-                                    leading: const Icon(
-                                      Icons.menu_book_rounded,
-                                      color: Color(0xFF3F7D58),
-                                    ),
-                                    title: Text(classe.nom),
-                                    subtitle: Text(
-                                      '${classe.curs}\n'
-                                      'Codi: ${classe.codi} · ${classe.totalAlumnes} alumnes · ${_formatData(classe.dataCreacio)}',
-                                    ),
-                                    isThreeLine: true,
-                                    trailing: PopupMenuButton<String>(
-                                      onSelected: (value) {
-                                        if (value == 'detall') {
-                                          _obrirDetallClasse(classe);
-                                        }
+                                  return Card(
+                                    child: ListTile(
+                                      leading: const Icon(
+                                        Icons.menu_book_rounded,
+                                        color: Color(0xFF3F7D58),
+                                      ),
+                                      title: Text(classe.nom),
+                                      subtitle: Text(
+                                        '${classe.curs}\n'
+                                        'Codi: ${classe.codi} · ${classe.totalAlumnes} alumnes · ${_formatData(classe.dataCreacio)}',
+                                      ),
+                                      isThreeLine: true,
+                                      trailing: PopupMenuButton<String>(
+                                        onSelected: (value) {
+                                          if (value == 'detall') {
+                                            _obrirDetallClasse(classe);
+                                          }
 
-                                        if (value == 'validacions') {
-                                          _obrirValidacions(classe);
-                                        }
+                                          if (value == 'validacions') {
+                                            _obrirValidacions(classe);
+                                          }
 
-                                        if (value == 'copiar') {
-                                          _copiarCodi(classe);
-                                        }
+                                          if (value == 'copiar') {
+                                            _copiarCodi(classe);
+                                          }
 
-                                        if (value == 'eliminar') {
-                                          _eliminarClasse(index);
-                                        }
-                                      },
-                                      itemBuilder: (context) {
-                                        return const [
-                                          PopupMenuItem(
-                                            value: 'detall',
-                                            child: Text('Obrir classe'),
-                                          ),
-                                          PopupMenuItem(
-                                            value: 'validacions',
-                                            child: Text(
-                                              AppTexts.validacionsDirectes,
+                                          if (value == 'eliminar') {
+                                            _eliminarClasse(index);
+                                          }
+                                        },
+                                        itemBuilder: (context) {
+                                          return const [
+                                            PopupMenuItem(
+                                              value: 'detall',
+                                              child: Text('Obrir classe'),
                                             ),
-                                          ),
-                                          PopupMenuItem(
-                                            value: 'copiar',
-                                            child: Text(AppTexts.copiarCodi),
-                                          ),
-                                          PopupMenuItem(
-                                            value: 'eliminar',
-                                            child: Text(
-                                              AppTexts.eliminarClasse,
+                                            PopupMenuItem(
+                                              value: 'validacions',
+                                              child: Text(
+                                                AppTexts.validacionsDirectes,
+                                              ),
                                             ),
-                                          ),
-                                        ];
-                                      },
+                                            PopupMenuItem(
+                                              value: 'copiar',
+                                              child: Text(AppTexts.copiarCodi),
+                                            ),
+                                            PopupMenuItem(
+                                              value: 'eliminar',
+                                              child: Text(
+                                                AppTexts.eliminarClasse,
+                                              ),
+                                            ),
+                                          ];
+                                        },
+                                      ),
+                                      onTap: () => _obrirDetallClasse(classe),
                                     ),
-                                    onTap: () => _obrirDetallClasse(classe),
-                                  ),
-                                );
-                              },
+                                  );
+                                },
+                              ),
                             ),
                     ),
                     FilledButton.icon(

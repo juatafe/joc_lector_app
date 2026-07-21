@@ -202,6 +202,8 @@ class ClasseLectora {
     this.docentEmail = '',
     this.serverId = '',
     this.alumneCount,
+    this.clientUid = '',
+    this.syncState = 'confirmed',
   });
 
   final String nom;
@@ -214,6 +216,11 @@ class ClasseLectora {
   final String docentEmail;
   final String serverId;
   final int? alumneCount;
+  final String clientUid;
+  final String syncState;
+
+  bool get pendentSincronitzacio =>
+      serverId.isEmpty && (syncState == 'pending' || syncState == 'error');
 
   int get totalAlumnes => alumneCount ?? alumnes.length;
 
@@ -228,6 +235,8 @@ class ClasseLectora {
     String? docentEmail,
     String? serverId,
     int? alumneCount,
+    String? clientUid,
+    String? syncState,
   }) {
     return ClasseLectora(
       nom: nom ?? this.nom,
@@ -240,6 +249,8 @@ class ClasseLectora {
       docentEmail: docentEmail ?? this.docentEmail,
       serverId: serverId ?? this.serverId,
       alumneCount: alumneCount ?? this.alumneCount,
+      clientUid: clientUid ?? this.clientUid,
+      syncState: syncState ?? this.syncState,
     );
   }
 
@@ -255,6 +266,8 @@ class ClasseLectora {
       'docentEmail': docentEmail,
       'serverId': serverId,
       'alumneCount': alumneCount,
+      'clientUid': clientUid,
+      'syncState': syncState,
     };
   }
 
@@ -301,6 +314,10 @@ class ClasseLectora {
       alumneCount: _readNullableInt(
         json['alumneCount'] ?? json['alumne_count'] ?? json['students_count'],
       ),
+      clientUid: _readString(json['clientUid'] ?? json['client_uid']),
+      syncState: _readString(json['syncState'] ?? json['sync_state']).isEmpty
+          ? 'confirmed'
+          : _readString(json['syncState'] ?? json['sync_state']),
     );
   }
 }

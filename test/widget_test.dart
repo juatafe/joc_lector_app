@@ -15,8 +15,94 @@ import 'package:joc_lector/models/effective_student_session.dart';
 import 'package:joc_lector/presentation/bingo_condition_presenter.dart';
 import 'package:joc_lector/services/cataleg_llibres_service.dart';
 import 'package:joc_lector/services/odoo_sync_service.dart';
+import 'package:joc_lector/services/teacher_classes_repository.dart';
 
 void main() {
+  test('El servidor substituïx classes institucionals antigues', () {
+    const antiga = ClasseLectora(
+      nom: 'Club lector de prova',
+      curs: '5é',
+      codi: 'ANTIGA',
+      dataCreacio: '',
+      serverId: '1',
+    );
+    const actual = ClasseLectora(
+      nom: 'La que voldria',
+      curs: '6é',
+      codi: 'ACTUAL',
+      dataCreacio: '',
+      serverId: '2',
+      alumneCount: 26,
+    );
+    final result = TeacherClassesRepository.reconcile(
+      cached: const [antiga],
+      remote: const [actual],
+    );
+    expect(result, hasLength(1));
+    expect(result.single.serverId, '2');
+    expect(result.single.totalAlumnes, 26);
+  });
+
+  test('Una resposta buida elimina la memòria cau confirmada', () {
+    const antiga = ClasseLectora(
+      nom: 'Club lector',
+      curs: '4t',
+      codi: 'LOCAL',
+      dataCreacio: '',
+      serverId: '9',
+    );
+    expect(
+      TeacherClassesRepository.reconcile(
+        cached: const [antiga],
+        remote: const [],
+      ),
+      isEmpty,
+    );
+  });
+
+  test('Conserva esborranys explícits i deduplica per client uid', () {
+    const draft = ClasseLectora(
+      nom: 'Pendent',
+      curs: '3r',
+      codi: 'PENDING',
+      dataCreacio: '',
+      clientUid: 'client-1',
+      syncState: 'pending',
+    );
+    const remote = ClasseLectora(
+      nom: 'Pendent sincronitzada',
+      curs: '3r',
+      codi: 'REMOTE',
+      dataCreacio: '',
+      serverId: '22',
+      clientUid: 'client-1',
+    );
+    expect(
+      TeacherClassesRepository.reconcile(
+        cached: const [draft],
+        remote: const [],
+      ).single.syncState,
+      'pending',
+    );
+    final synced = TeacherClassesRepository.reconcile(
+      cached: const [draft],
+      remote: const [remote, remote],
+    );
+    expect(synced, hasLength(1));
+    expect(synced.single.serverId, '22');
+  });
+
+  test('Classes lectores actualitza en entrar i permet pull to refresh', () {
+    final source = File(
+      'lib/screens/professor_classes_page.dart',
+    ).readAsStringSync();
+    expect(source, contains('_repository.syncTeacherClasses()'));
+    expect(source, contains('RefreshIndicator('));
+    expect(source, contains('Actualitzant classes…'));
+    expect(source, contains('Tornar-ho a provar'));
+    expect(source, isNot(contains('_fusionarClasses(')));
+  });
+
   test('La sessió delegada aporta el context institucional complet', () {
     final delegated = DelegatedStudentSession.fromJson({
       'delegated_token': 'delegated-token',

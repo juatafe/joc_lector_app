@@ -8,6 +8,9 @@ import 'odoo_sync_service.dart';
 class ClassesStorageService {
   static const _key = 'joc_lector_classes_professor';
 
+  static String _teacherKey(String identity) =>
+      '${_key}_v2_${base64Url.encode(utf8.encode(identity))}';
+
   static Future<List<ClasseLectora>> carregarClasses() async {
     final prefs = await SharedPreferences.getInstance();
     final rawData = prefs.getString(_key);
@@ -42,6 +45,30 @@ class ClassesStorageService {
     final sync = OdooSyncService();
 
     await sync.silenciosament(() => sync.sincronitzarClasses(classes));
+  }
+
+  static Future<List<ClasseLectora>> carregarClassesDocentInstitucional(
+    String identity,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final rawData = prefs.getString(_teacherKey(identity));
+    if (rawData == null) return const [];
+    final decoded = jsonDecode(rawData);
+    if (decoded is! List) return const [];
+    return decoded
+        .whereType<Map>()
+        .map((item) => ClasseLectora.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
+  static Future<void> guardarCacheDocentInstitucional(
+    String identity,
+    List<ClasseLectora> classes,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final data = jsonEncode(classes.map((item) => item.toJson()).toList());
+    await prefs.setString(_teacherKey(identity), data);
+    await prefs.setString(_key, data);
   }
 
   static Future<List<ClasseLectora>> carregarClassesCentre(

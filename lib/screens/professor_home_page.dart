@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../i18n/app_texts.dart';
-import '../models/classe_lectora.dart';
-import '../services/classes_storage_service.dart';
 import '../services/auth_storage_service.dart';
-import '../services/docent_auth_service.dart';
+import '../services/teacher_classes_repository.dart';
 import '../widgets/joc_action_card.dart';
 import '../widgets/joc_header.dart';
 import '../widgets/joc_page.dart';
@@ -31,13 +29,8 @@ class _ProfessorHomePageState extends State<ProfessorHomePage> {
   }
 
   Future<void> _carregarResum() async {
-    var classes = await ClassesStorageService.carregarClasses();
-
     try {
-      final classesServidor = await const DocentAuthService()
-          .carregarClassesProfessor();
-      classes = _fusionarClasses(classes, classesServidor);
-      await ClassesStorageService.guardarClasses(classes);
+      await const TeacherClassesRepository().syncTeacherClasses();
     } catch (_) {}
 
     if (!mounted) return;
@@ -45,67 +38,6 @@ class _ProfessorHomePageState extends State<ProfessorHomePage> {
     setState(() {
       _carregant = false;
     });
-  }
-
-  List<ClasseLectora> _fusionarClasses(
-    List<ClasseLectora> locals,
-    List<ClasseLectora> servidor,
-  ) {
-    final resultat = [...locals];
-
-    for (final remota in servidor) {
-      final index = resultat.indexWhere((local) {
-        if (remota.serverId.isNotEmpty && local.serverId == remota.serverId) {
-          return true;
-        }
-
-        final mateixCodi =
-            local.codi.trim().toUpperCase() == remota.codi.trim().toUpperCase();
-        final mateixNomIGrup =
-            _normalitzar(local.nom) == _normalitzar(remota.nom) &&
-            _normalitzar(local.curs) == _normalitzar(remota.curs);
-
-        return mateixCodi || mateixNomIGrup;
-      });
-
-      if (index == -1) {
-        resultat.add(remota);
-      } else {
-        final local = resultat[index];
-        resultat[index] = remota.copyWith(
-          alumnes: local.alumnes.isNotEmpty ? local.alumnes : remota.alumnes,
-          docentEmail: local.docentEmail.isNotEmpty
-              ? local.docentEmail
-              : remota.docentEmail,
-        );
-      }
-    }
-
-    return resultat;
-  }
-
-  String _normalitzar(String text) {
-    const accents = {
-      'À': 'A',
-      'Á': 'A',
-      'È': 'E',
-      'É': 'E',
-      'Í': 'I',
-      'Ï': 'I',
-      'Ò': 'O',
-      'Ó': 'O',
-      'Ú': 'U',
-      'Ü': 'U',
-      'Ç': 'C',
-    };
-
-    var resultat = text.toUpperCase();
-
-    accents.forEach((origen, desti) {
-      resultat = resultat.replaceAll(origen, desti);
-    });
-
-    return resultat.replaceAll(RegExp(r'[^A-Z0-9]'), '');
   }
 
   Future<void> _obrirCataleg() async {
