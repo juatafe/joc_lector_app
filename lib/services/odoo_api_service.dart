@@ -212,6 +212,31 @@ class OdooApiService {
     return _readReptes(data);
   }
 
+  Future<RepteLector> vincularLecturaCasella({
+    required String token,
+    required String appUid,
+    required String repteId,
+    required String casellaId,
+    required String lecturaId,
+  }) async {
+    final data = await _post(
+      '/joc_lector/api/alumne/repte/casella/vincular',
+      token: token,
+      body: {
+        'token': token,
+        'app_uid': appUid,
+        'repte_id': repteId,
+        'casella_id': casellaId,
+        'lectura_id': lecturaId,
+      },
+    );
+    final raw = data['repte'];
+    if (raw is! Map) {
+      throw const ApiClientException('No s’ha pogut actualitzar la casella.');
+    }
+    return RepteLector.fromJson(Map<String, dynamic>.from(raw));
+  }
+
   Future<OdooRankingMeu> carregarRankingMeu({
     required String token,
     required String appUid,

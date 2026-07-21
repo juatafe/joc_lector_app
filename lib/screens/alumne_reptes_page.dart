@@ -41,23 +41,27 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
     _carregarReptes();
   }
 
+  Future<EffectiveStudentSession> _resolveEffectiveSession() {
+    final explicit =
+        widget.effectiveSession ??
+        (widget.delegatedToken.isNotEmpty
+            ? EffectiveStudentSession(
+                token: widget.delegatedToken,
+                studentId: widget.delegatedStudentId,
+                origin: StudentSessionOrigin.teacherAssistance,
+                institutional: true,
+              )
+            : null);
+    return EffectiveStudentSession.resolve(delegatedSession: explicit);
+  }
+
   Future<void> _carregarReptes() async {
     var reptes = <RepteLector>[];
+    var serverConsultat = false;
     try {
-      final explicitDelegated =
-          widget.effectiveSession ??
-          (widget.delegatedToken.isNotEmpty
-              ? EffectiveStudentSession(
-                  token: widget.delegatedToken,
-                  studentId: widget.delegatedStudentId,
-                  origin: StudentSessionOrigin.teacherAssistance,
-                  institutional: true,
-                )
-              : null);
-      final session = await EffectiveStudentSession.resolve(
-        delegatedSession: explicitDelegated,
-      );
+      final session = await _resolveEffectiveSession();
       if (session.hasEffectiveStudentAccess) {
+        serverConsultat = true;
         reptes = await OdooApiService().carregarReptesAlumne(
           token: session.token,
           appUid: session.studentId,
@@ -68,7 +72,7 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
       reptes = const [];
     }
 
-    if (reptes.isEmpty) {
+    if (!serverConsultat) {
       reptes = await ReptesStorageService.carregarReptesClasse(
         widget.codiClasse,
       );
@@ -442,15 +446,16 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
               FilledButton.icon(
                 onPressed: widget.onReadingAdded == null
                     ? null
-                    : () => _afegirDesDeCasella(sheetContext, casella),
+                    : () => _afegirDesDeCasella(sheetContext, repte, casella),
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('Afegir una lectura'),
+                label: const Text('Registrar una lectura per a esta casella'),
               ),
               TextButton.icon(
-                onPressed: () => _mostrarCompatibles(sheetContext, casella),
+                onPressed: () =>
+                    _mostrarCompatibles(sheetContext, repte, casella),
                 icon: const Icon(Icons.library_books_rounded),
                 label: Text(
-                  'Vore lectures compatibles (${casella.lecturesCompatibles.length})',
+                  'Triar entre les meues lectures (${casella.lecturesCompatibles.length})',
                 ),
               ),
             ],
@@ -462,6 +467,7 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
 
   Future<void> _afegirDesDeCasella(
     BuildContext sheetContext,
+    RepteLector repte,
     BingoCasellaRepte casella,
   ) async {
     Navigator.of(sheetContext).pop();
@@ -478,49 +484,134 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
     );
     if (llibre == null || widget.onReadingAdded == null) return;
     await widget.onReadingAdded!(llibre);
+    final session = await _resolveEffectiveSession();
+    if (session.hasEffectiveStudentAccess) {
+      final lectures = await OdooApiService().carregarPassaport(
+        token: session.token,
+        appUid: session.studentId,
+      );
+      final candidates = lectures.where(
+        (item) =>
+            (llibre.llibreId.isNotEmpty && item.llibreId == llibre.llibreId) ||
+            (llibre.isbn.isNotEmpty && item.isbn == llibre.isbn) ||
+            (item.titol.trim().toLowerCase() ==
+                llibre.titol.trim().toLowerCase()),
+      );
+      if (candidates.isNotEmpty && candidates.first.serverId.isNotEmpty) {
+        await OdooApiService().vincularLecturaCasella(
+          token: session.token,
+          appUid: session.studentId,
+          repteId: repte.id,
+          casellaId: casella.id,
+          lecturaId: candidates.first.serverId,
+        );
+      }
+    }
     await _carregarReptes();
   }
 
-  void _mostrarCompatibles(
+  Future<void> _mostrarCompatibles(
     BuildContext sheetContext,
+    RepteLector repte,
     BingoCasellaRepte casella,
-  ) {
-    showDialog<void>(
+  ) async {
+    await _carregarReptes();
+    if (!mounted || !sheetContext.mounted) return;
+    RepteLector? repteActual;
+    for (final item in _reptes) {
+      if (item.id == repte.id) repteActual = item;
+    }
+    BingoCasellaRepte? casellaActual;
+    for (final item
+        in repteActual?.bingoCaselles ?? const <BingoCasellaRepte>[]) {
+      if (item.id == casella.id) casellaActual = item;
+    }
+    final compatibles = casellaActual?.lecturesCompatibles ?? const [];
+    await showDialog<void>(
       context: sheetContext,
-      builder: (_) => AlertDialog(
+      barrierDismissible: true,
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Lectures compatibles'),
         content: SizedBox(
           width: 420,
-          child: casella.lecturesCompatibles.isEmpty
-              ? const Text('Encara no hi ha lectures compatibles.')
+          child: compatibles.isEmpty
+              ? const Text(
+                  'No tens cap lectura registrada que complisca esta casella.\nPots registrar-ne una ara.',
+                )
               : ListView(
                   shrinkWrap: true,
-                  children: casella.lecturesCompatibles.map((reading) {
+                  children: compatibles.map((reading) {
                     final validation = '${reading['validation_status'] ?? ''}';
-                    final compatible = reading['compatible'] != false;
-                    final label = !compatible
-                        ? 'No compatible'
-                        : {
-                                'acceptada': 'Compatible i acceptada',
-                                'pendent': 'Compatible però pendent',
-                                'no_acceptada': 'Compatible però rebutjada',
-                                'cal_completar': 'Compatible, cal completar',
-                              }[validation] ??
-                              'Compatible';
+                    final label =
+                        {
+                          'acceptada': 'Acceptada',
+                          'pendent': 'Pendent de validació',
+                          'cal_completar': 'Cal completar',
+                        }[validation] ??
+                        validation;
                     return ListTile(
                       title: Text('${reading['title'] ?? ''}'),
-                      subtitle: Text(label),
+                      subtitle: Text(
+                        [
+                          '${reading['author'] ?? ''}',
+                          '${reading['language'] ?? ''}',
+                          label,
+                          if (reading['linked_elsewhere'] == true)
+                            'Vinculada a una altra casella',
+                        ].where((text) => text.isNotEmpty).join(' · '),
+                      ),
+                      trailing: FilledButton(
+                        onPressed: reading['linked_elsewhere'] == true
+                            ? null
+                            : () => _vincularLectura(
+                                dialogContext,
+                                sheetContext,
+                                repte,
+                                casella,
+                                '${reading['id'] ?? ''}',
+                              ),
+                        child: const Text('Vincular a esta casella'),
+                      ),
                     );
                   }).toList(),
                 ),
         ),
         actions: [
+          if (compatibles.isEmpty && widget.onReadingAdded != null)
+            FilledButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                _afegirDesDeCasella(sheetContext, repte, casella);
+              },
+              child: const Text('Registrar una lectura'),
+            ),
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('Tancar'),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _vincularLectura(
+    BuildContext dialogContext,
+    BuildContext sheetContext,
+    RepteLector repte,
+    BingoCasellaRepte casella,
+    String lecturaId,
+  ) async {
+    final session = await _resolveEffectiveSession();
+    if (!session.hasEffectiveStudentAccess) return;
+    await OdooApiService().vincularLecturaCasella(
+      token: session.token,
+      appUid: session.studentId,
+      repteId: repte.id,
+      casellaId: casella.id,
+      lecturaId: lecturaId,
+    );
+    if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+    if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+    await _carregarReptes();
   }
 }

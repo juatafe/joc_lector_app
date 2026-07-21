@@ -199,7 +199,13 @@ void main() {
     ).readAsStringSync();
     expect(source, contains('child: InkWell('));
     expect(source, contains('onTap: () => _obrirCasella(repte, casella)'));
-    expect(source, contains("const Text('Afegir una lectura')"));
+    expect(
+      source,
+      contains("const Text('Registrar una lectura per a esta casella')"),
+    );
+    expect(source, contains('Triar entre les meues lectures'));
+    expect(source, contains('Navigator.of(dialogContext).pop()'));
+    expect(source, contains('vincularLecturaCasella'));
     expect(source, isNot(contains('marcarCompletada')));
   });
 
