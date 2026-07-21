@@ -490,7 +490,8 @@ class _TarjaRepte extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 'Bonificació del repte · ${_puntuacio(repte).lines.join(' · ')} · '
-                'Màxim: ${_puntuacio(repte).maximumPoints} punts',
+                'Bonificació màxima: ${_puntuacio(repte).maximumPoints} punts'
+                '${repte.tipus == TipusRepte.colleccio ? ' · Total possible: ${repte.objectiu * ChallengeScoringRules.readingPoints + _puntuacio(repte).maximumPoints} punts' : ''}',
                 style: const TextStyle(fontSize: 12),
               ),
               const SizedBox(height: 12),
@@ -696,11 +697,14 @@ class _VistaPreviaReptePage extends StatelessWidget {
       Text('Bonificació', style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 6),
       ...puntuacio.lines.map((line) => Text('• $line')),
-      Text('• Màxim: ${puntuacio.maximumPoints} punts'),
+      Text('• Bonificació màxima del repte: ${puntuacio.maximumPoints} punts'),
+      if (repte.tipus == TipusRepte.colleccio)
+        Text(
+          '• Puntuació total possible: '
+          '${repte.objectiu * ChallengeScoringRules.readingPoints + puntuacio.maximumPoints} punts',
+        ),
       const SizedBox(height: 8),
-      const Text(
-        'Cada lectura validada suma també els 10 punts lectors habituals.',
-      ),
+      const Text('Cada lectura validada suma també 2 punts lectors.'),
     ];
 
     switch (repte.tipus) {
@@ -2367,12 +2371,13 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
                 const SizedBox(height: 8),
                 ..._scorePreview.lines.map(Text.new),
                 Text(
-                  'Bonificació màxima: ${_scorePreview.maximumPoints} punts',
+                  'Bonificació màxima del repte: ${_scorePreview.maximumPoints} punts',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Cada lectura validada sumarà, a més, els 10 punts lectors habituals.',
+                Text(
+                  'Cada lectura validada suma 2 punts lectors.'
+                  '${_tipusSeleccionat == TipusRepte.colleccio ? '\nPuntuació total possible: ${_scorePreview.maximumPoints + (_scorePreviewRequiredItems * ChallengeScoringRules.readingPoints)} punts.' : ''}',
                 ),
               ],
             ),
@@ -2460,6 +2465,14 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
   }
 
   ChallengeScorePreview get _scorePreview {
+    final requiredItems = _scorePreviewRequiredItems;
+    return ChallengeScoringRules.preview(
+      type: _tipusSeleccionat,
+      requiredItems: requiredItems,
+    );
+  }
+
+  int get _scorePreviewRequiredItems {
     var requiredItems = int.tryParse(_objectiuController.text.trim()) ?? 0;
     if (_tipusSeleccionat == TipusRepte.colleccio) {
       final categories = _separarValors(_etiquetesController.text).length;
@@ -2476,10 +2489,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     } else if (_tipusSeleccionat == TipusRepte.atrapaBandera) {
       requiredItems = _fitesGimcana.length;
     }
-    return ChallengeScoringRules.preview(
-      type: _tipusSeleccionat,
-      requiredItems: requiredItems,
-    );
+    return requiredItems;
   }
 
   String get _labelModeActual {

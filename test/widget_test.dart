@@ -26,8 +26,18 @@ void main() {
       requiredItems: 3,
     );
     final bingo = ChallengeScoringRules.preview(type: TipusRepte.bingo);
-    expect(collection.maximumPoints, 30);
-    expect(collection.completionBonus, 15);
+    expect(collection.maximumPoints, 6);
+    expect(collection.completionBonus, 3);
+    final collectionExample = ChallengeScoringRules.preview(
+      type: TipusRepte.colleccio,
+      requiredItems: 8,
+    );
+    expect(collectionExample.maximumPoints, 16);
+    expect(
+      collectionExample.maximumPoints +
+          8 * ChallengeScoringRules.readingPoints,
+      32,
+    );
     expect(bingo.lines, contains('18 punts per completar una línia'));
     expect(bingo.maximumPoints, 126);
 
