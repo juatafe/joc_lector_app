@@ -13,7 +13,7 @@ class PrivacyConsentState {
 }
 
 class PrivacyConsentService {
-  static const defaultPrivacyVersion = '2026-07-02';
+  static const defaultPrivacyVersion = '2026-07-21';
   static const _keyPrimeraVinculacioOdoo =
       'joc_lector_privacy_accepted_primera_vinculacio_odoo';
   static const _keyPrivacyAccepted = 'joc_lector_privacy_accepted';
