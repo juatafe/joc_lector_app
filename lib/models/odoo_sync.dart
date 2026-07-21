@@ -95,6 +95,16 @@ class OdooRankingMeu {
     this.totalCentre = 0,
     this.posicioGlobal = 0,
     this.totalGlobal = 0,
+    this.readerAlias = '',
+    this.validatedBooks = 0,
+    this.validatedPages = 0,
+    this.readingPoints = 0,
+    this.challengePoints = 0,
+    this.adjustmentPoints = 0,
+    this.completedChallenges = 0,
+    this.pointsToNextPosition = 0,
+    this.rankingVisible = false,
+    this.entries = const [],
   });
 
   final int puntsTotals;
@@ -104,16 +114,61 @@ class OdooRankingMeu {
   final int totalCentre;
   final int posicioGlobal;
   final int totalGlobal;
+  final String readerAlias;
+  final int validatedBooks;
+  final int validatedPages;
+  final int readingPoints;
+  final int challengePoints;
+  final int adjustmentPoints;
+  final int completedChallenges;
+  final int pointsToNextPosition;
+  final bool rankingVisible;
+  final List<OdooRankingEntry> entries;
 
   factory OdooRankingMeu.fromJson(Map<String, dynamic> json) {
+    final summary = json['summary'] is Map
+        ? Map<String, dynamic>.from(json['summary'] as Map)
+        : json;
+    final rawEntries = json['ranking'] is List
+        ? json['ranking'] as List
+        : const [];
     return OdooRankingMeu(
-      puntsTotals: _int(json['punts_totals'] ?? json['puntsTotals']),
-      posicioClasse: _int(json['posicio_classe'] ?? json['posicioClasse']),
-      totalClasse: _int(json['total_classe'] ?? json['totalClasse']),
+      puntsTotals: _int(
+        summary['total_points'] ??
+            summary['punts_totals'] ??
+            summary['puntsTotals'],
+      ),
+      posicioClasse: _int(
+        summary['position'] ??
+            summary['posicio_classe'] ??
+            summary['posicioClasse'],
+      ),
+      totalClasse: _int(
+        summary['participants'] ??
+            summary['total_classe'] ??
+            summary['totalClasse'],
+      ),
       posicioCentre: _int(json['posicio_centre'] ?? json['posicioCentre']),
       totalCentre: _int(json['total_centre'] ?? json['totalCentre']),
       posicioGlobal: _int(json['posicio_global'] ?? json['posicioGlobal']),
       totalGlobal: _int(json['total_global'] ?? json['totalGlobal']),
+      readerAlias: '${summary['reader_alias'] ?? ''}',
+      validatedBooks: _int(summary['validated_books']),
+      validatedPages: _int(summary['validated_pages']),
+      readingPoints: _int(summary['reading_points']),
+      challengePoints: _int(summary['challenge_points']),
+      adjustmentPoints: _int(summary['adjustment_points']),
+      completedChallenges: _int(summary['completed_challenges']),
+      pointsToNextPosition: _int(summary['points_to_next_position']),
+      rankingVisible:
+          summary['ranking_visible'] == true || json['ranking_visible'] == true,
+      entries: rawEntries
+          .whereType<Map>()
+          .map(
+            (item) =>
+                OdooRankingEntry.fromJson(Map<String, dynamic>.from(item)),
+          )
+          .toList(),
     );
   }
 
@@ -123,6 +178,37 @@ class OdooRankingMeu {
     if (value is String) return int.tryParse(value) ?? 0;
     return 0;
   }
+}
+
+class OdooRankingEntry {
+  const OdooRankingEntry({
+    this.position = 0,
+    this.readerAlias = '',
+    this.totalPoints = 0,
+    this.validatedBooks = 0,
+    this.completedChallenges = 0,
+    this.isCurrent = false,
+    this.separator = false,
+  });
+
+  final int position;
+  final String readerAlias;
+  final int totalPoints;
+  final int validatedBooks;
+  final int completedChallenges;
+  final bool isCurrent;
+  final bool separator;
+
+  factory OdooRankingEntry.fromJson(Map<String, dynamic> json) =>
+      OdooRankingEntry(
+        position: OdooRankingMeu._int(json['position']),
+        readerAlias: '${json['reader_alias'] ?? ''}',
+        totalPoints: OdooRankingMeu._int(json['total_points']),
+        validatedBooks: OdooRankingMeu._int(json['validated_books']),
+        completedChallenges: OdooRankingMeu._int(json['completed_challenges']),
+        isCurrent: json['is_current'] == true,
+        separator: json['separator'] == true,
+      );
 }
 
 class OdooSyncLecturesResult {

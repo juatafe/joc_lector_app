@@ -10,6 +10,7 @@ import 'package:joc_lector/models/classe_lectora.dart';
 import 'package:joc_lector/models/llibre_cataleg.dart';
 import 'package:joc_lector/models/resultat_llibre_public.dart';
 import 'package:joc_lector/models/repte_lector.dart';
+import 'package:joc_lector/models/odoo_sync.dart';
 import 'package:joc_lector/models/delegated_student_session.dart';
 import 'package:joc_lector/models/effective_student_session.dart';
 import 'package:joc_lector/presentation/bingo_condition_presenter.dart';
@@ -219,6 +220,40 @@ void main() {
       expect(repte.bingoPosicio(4).titol, 'Fila 9 · Columna 8');
     },
   );
+
+  test('La classificació interpreta separadors i alumne actual', () {
+    final ranking = OdooRankingMeu.fromJson({
+      'ranking_visible': true,
+      'summary': {
+        'total_points': 120,
+        'position': 2,
+        'participants': 26,
+        'points_to_next_position': 10,
+        'validated_books': 5,
+        'validated_pages': 620,
+        'reading_points': 50,
+        'challenge_points': 70,
+      },
+      'ranking': [
+        {'position': 1, 'reader_alias': '045-teuladi', 'total_points': 130},
+        {'separator': true},
+        {
+          'position': 2,
+          'reader_alias': '138-rabosa',
+          'total_points': 120,
+          'is_current': true,
+        },
+      ],
+    });
+
+    expect(ranking.rankingVisible, isTrue);
+    expect(ranking.posicioClasse, 2);
+    expect(ranking.pointsToNextPosition, 10);
+    expect(ranking.readingPoints, 50);
+    expect(ranking.entries[1].separator, isTrue);
+    expect(ranking.entries.last.isCurrent, isTrue);
+    expect(ranking.entries.last.readerAlias, '138-rabosa');
+  });
 
   test('El bingo és consultable i no permet completar caselles manualment', () {
     final source = File(

@@ -5,6 +5,7 @@ import '../widgets/responsive_layout.dart';
 import '../i18n/app_texts.dart';
 import '../models/llibre.dart';
 import '../models/effective_student_session.dart';
+import '../models/odoo_sync.dart';
 import '../services/alumne_context_service.dart';
 import '../services/llibres_storage_service.dart';
 import '../services/odoo_backend_config_service.dart';
@@ -47,6 +48,7 @@ class _PassaportPageState extends State<PassaportPage> {
   bool _carregant = true;
   bool _mostrarArxivats = false;
   String _cerca = '';
+  OdooRankingMeu? _resumPunts;
 
   String get _codiStorage {
     if (widget.delegatedToken.isNotEmpty) {
@@ -124,6 +126,31 @@ class _PassaportPageState extends State<PassaportPage> {
   void initState() {
     super.initState();
     _carregarLlibres();
+    _carregarResumPunts();
+  }
+
+  Future<void> _carregarResumPunts() async {
+    try {
+      final session = widget.delegatedToken.isNotEmpty
+          ? EffectiveStudentSession(
+              token: widget.delegatedToken,
+              studentId: widget.alumneId,
+              origin: StudentSessionOrigin.teacherAssistance,
+              institutional: true,
+            )
+          : await EffectiveStudentSession.resolve(
+              delegatedSession: widget.effectiveSession,
+            );
+      if (!session.hasEffectiveStudentAccess) return;
+      final summary = await OdooApiService().carregarResumPunts(
+        token: session.token,
+        appUid: session.studentId,
+      );
+      if (!mounted) return;
+      setState(() => _resumPunts = summary);
+    } catch (_) {
+      // Les lectures continuen disponibles encara que falle el resum remot.
+    }
   }
 
   String _araIso() {
@@ -834,29 +861,25 @@ class _PassaportPageState extends State<PassaportPage> {
     );
   }
 
+  Widget _resumItem(IconData icon, String value, String label) {
+    return SizedBox(
+      width: 140,
+      child: Column(
+        children: [
+          Icon(icon, color: const Color(0xFF3F7D58)),
+          const SizedBox(height: 4),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text(label, textAlign: TextAlign.center),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final llibresLlegits = _llibres
-        .where((llibre) => llibre.estat == LlibreEstat.llegit)
-        .length;
-
-    final llibresPendents = _llibres
-        .where((llibre) => llibre.validacio == LlibreValidacio.pendent)
-        .length;
-
     final llibresValidats = _llibres
         .where((llibre) => llibre.validacio == LlibreValidacio.validat)
         .length;
-
-    final llibresCalAmpliar = _llibres
-        .where((llibre) => llibre.validacio == LlibreValidacio.calAmpliar)
-        .length;
-
-    final llibresNoValidats = _llibres
-        .where((llibre) => llibre.validacio == LlibreValidacio.noValidat)
-        .length;
-
-    final llibresArxivats = _llibres.where((llibre) => llibre.arxivat).length;
 
     final totalPagines = _llibres.fold<int>(0, (total, llibre) {
       if (llibre.validacio != LlibreValidacio.validat) {
@@ -923,21 +946,76 @@ class _PassaportPageState extends State<PassaportPage> {
                       const SizedBox(height: 16),
 
                       Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.menu_book_rounded),
-                          title: Text(
-                            '${AppTexts.passaportLlibres} ${_llibres.length}',
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceAround,
+                            spacing: 12,
+                            runSpacing: 16,
+                            children: [
+                              _resumItem(
+                                Icons.menu_book_rounded,
+                                '${_resumPunts?.validatedBooks ?? llibresValidats}',
+                                'Llibres validats',
+                              ),
+                              _resumItem(
+                                Icons.auto_stories_rounded,
+                                '${_resumPunts?.validatedPages ?? totalPagines}',
+                                'Pàgines validades',
+                              ),
+                              _resumItem(
+                                Icons.stars_rounded,
+                                '${_resumPunts?.puntsTotals ?? 0}',
+                                'Punts lectors',
+                              ),
+                              _resumItem(
+                                Icons.emoji_events_rounded,
+                                '${_resumPunts?.completedChallenges ?? 0}',
+                                'Reptes completats',
+                              ),
+                            ],
                           ),
-                          subtitle: Text(
-                            _llibres.isEmpty
-                                ? 'Encara no tens cap llibre registrat.'
-                                : '${AppTexts.passaportLlegits} $llibresLlegits · ${AppTexts.passaportPendents} $llibresPendents · ${AppTexts.passaportValidats} $llibresValidats\n'
-                                      '${AppTexts.passaportCalAmpliar} $llibresCalAmpliar · ${AppTexts.passaportNoValidats} $llibresNoValidats · ${AppTexts.passaportArxivats} $llibresArxivats\n'
-                                      '${AppTexts.passaportPagines} $totalPagines',
-                          ),
-                          isThreeLine: _llibres.isNotEmpty,
                         ),
                       ),
+
+                      if (_resumPunts case final summary?) ...[
+                        const SizedBox(height: 12),
+                        Card(
+                          color: summary.rankingVisible
+                              ? const Color(0xFFE3EFE5)
+                              : null,
+                          child: ListTile(
+                            leading: const Icon(Icons.leaderboard_rounded),
+                            title: Text(
+                              summary.rankingVisible
+                                  ? 'La meua posició'
+                                  : 'Punts lectors',
+                            ),
+                            subtitle: Text(
+                              summary.rankingVisible
+                                  ? 'Posició ${summary.posicioClasse} de ${summary.totalClasse}\n'
+                                        '${summary.puntsTotals} punts · '
+                                        '${summary.posicioClasse == 1 ? 'Estàs en la primera posició' : 'A ${summary.pointsToNextPosition} punts de la posició següent'}'
+                                  : '${summary.puntsTotals} punts\n'
+                                        'La classificació no està visible en esta classe.',
+                            ),
+                            isThreeLine: true,
+                            trailing: summary.rankingVisible
+                                ? const Icon(Icons.chevron_right_rounded)
+                                : null,
+                            onTap: summary.rankingVisible
+                                ? () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => RankingAlumnePage(
+                                        effectiveSession:
+                                            widget.effectiveSession,
+                                      ),
+                                    ),
+                                  )
+                                : null,
+                          ),
+                        ),
+                      ],
 
                       const SizedBox(height: 12),
 

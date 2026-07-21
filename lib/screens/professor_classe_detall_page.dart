@@ -16,6 +16,7 @@ import '../widgets/responsive_layout.dart';
 import 'professor_alumnes_page.dart';
 import 'professor_progres_page.dart';
 import 'professor_reptes_page.dart';
+import 'professor_classificacio_page.dart';
 import 'professor_validacions_page.dart';
 
 class ProfessorClasseDetallPage extends StatefulWidget {
@@ -509,6 +510,21 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
                       MaterialPageRoute(
                         builder: (_) =>
                             ProfessorReptesPage(codiClasse: widget.classe.codi),
+                      ),
+                    );
+                  },
+                ),
+
+                JocActionCard(
+                  icon: Icons.leaderboard_rounded,
+                  title: 'Classificació lectora',
+                  subtitle: 'Consulta punts i posicions de la classe',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ProfessorClassificacioPage(
+                          codiClasse: widget.classe.codi,
+                        ),
                       ),
                     );
                   },

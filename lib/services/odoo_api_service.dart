@@ -242,12 +242,40 @@ class OdooApiService {
     required String appUid,
   }) async {
     final data = await _post(
-      '/joc_lector/api/alumne/ranking/meu',
+      '/joc_lector/api/alumne/classificacio',
       token: token,
       body: {'token': token, 'app_uid': appUid},
     );
 
     return OdooRankingMeu.fromJson(data);
+  }
+
+  Future<OdooRankingMeu> carregarResumPunts({
+    required String token,
+    required String appUid,
+  }) async {
+    final data = await _post(
+      '/joc_lector/api/alumne/punts/resum',
+      token: token,
+      body: {'token': token, 'app_uid': appUid},
+    );
+    return OdooRankingMeu.fromJson(data);
+  }
+
+  Future<Map<String, dynamic>> carregarClassificacioProfessor({
+    required String codiClasse,
+    String studentId = '',
+  }) async {
+    final token = await AuthStorageService.carregarToken() ?? '';
+    return _post(
+      '/joc_lector/api/professor/classe/classificacio',
+      token: token,
+      body: {
+        'token_docent': token,
+        'codi_classe': codiClasse,
+        if (studentId.isNotEmpty) 'student_id': studentId,
+      },
+    );
   }
 
   Future<Map<String, dynamic>> importarPassaportAnterior({

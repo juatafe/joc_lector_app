@@ -75,13 +75,19 @@ class _RankingAlumnePageState extends State<RankingAlumnePage> {
     }
   }
 
-  Widget _linia(String text, IconData icon) {
-    return Card(
-      child: ListTile(
-        leading: Icon(icon, color: const Color(0xFF3F7D58)),
-        title: Text(text),
-      ),
-    );
+  String _distanceText(OdooRankingMeu ranking) {
+    if (ranking.totalClasse == 1) {
+      return 'Eres el primer participant de la classificació';
+    }
+    if (ranking.posicioClasse == 1) {
+      final leaders = ranking.entries
+          .where((entry) => !entry.separator && entry.position == 1)
+          .length;
+      return leaders > 1
+          ? 'Compartixes la primera posició'
+          : 'Estàs en la primera posició';
+    }
+    return 'A ${ranking.pointsToNextPosition} punts de la posició següent';
   }
 
   @override
@@ -91,7 +97,7 @@ class _RankingAlumnePageState extends State<RankingAlumnePage> {
     return ResponsiveScaffold(
       backgroundColor: const Color(0xFFF7F3E8),
       appBar: AppBar(
-        title: const Text(AppTexts.laMeuaPosicio),
+        title: const Text('Classificació lectora'),
         backgroundColor: const Color(0xFFF7F3E8),
         actions: [
           IconButton(
@@ -131,14 +137,11 @@ class _RankingAlumnePageState extends State<RankingAlumnePage> {
                     ],
                   ),
                 )
-              : ranking == null ||
-                    (ranking.totalClasse == 0 &&
-                        ranking.totalCentre == 0 &&
-                        ranking.totalGlobal == 0)
+              : ranking == null
               ? Center(
                   child: Text(
                     _error.isEmpty
-                        ? 'Encara no hi ha prou activitat per mostrar una posició.'
+                        ? 'No hi ha informació de punts disponible.'
                         : 'No s’ha pogut carregar la posició.\n$_error',
                     textAlign: TextAlign.center,
                   ),
@@ -152,28 +155,95 @@ class _RankingAlumnePageState extends State<RankingAlumnePage> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      AppTexts.laMeuaPosicio,
+                      'Classificació lectora',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 24),
-                    _linia(
-                      'Tens ${ranking.puntsTotals} punts totals.',
-                      Icons.stars_rounded,
+                    Text(
+                      'Classificació de la classe',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    _linia(
-                      'Estàs en la posició ${ranking.posicioClasse} de ${ranking.totalClasse} de la teua classe.',
-                      Icons.class_rounded,
-                    ),
-                    _linia(
-                      'Estàs en la posició ${ranking.posicioCentre} de ${ranking.totalCentre} del centre.',
-                      Icons.apartment_rounded,
-                    ),
-                    _linia(
-                      'Estàs en la posició ${ranking.posicioGlobal} de ${ranking.totalGlobal} del rànquing global.',
-                      Icons.public_rounded,
-                    ),
+                    const SizedBox(height: 16),
+                    if (!ranking.rankingVisible) ...[
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.stars_rounded),
+                          title: const Text('Punts lectors'),
+                          subtitle: Text('${ranking.puntsTotals} punts'),
+                        ),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Text(
+                          'La classificació no està visible en esta classe.',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ] else ...[
+                      Card(
+                        color: const Color(0xFFE3EFE5),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'La meua posició',
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Posició ${ranking.posicioClasse} de ${ranking.totalClasse}',
+                              ),
+                              Text('${ranking.puntsTotals} punts'),
+                              Text(_distanceText(ranking)),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ...ranking.entries.map((entry) {
+                        if (entry.separator) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 8),
+                            child: Text(
+                              '…',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 24),
+                            ),
+                          );
+                        }
+                        return Card(
+                          color: entry.isCurrent
+                              ? const Color(0xFFE3EFE5)
+                              : null,
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              child: Text('${entry.position}'),
+                            ),
+                            title: Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(entry.readerAlias),
+                                if (entry.isCurrent)
+                                  const Chip(label: Text('Tu')),
+                              ],
+                            ),
+                            subtitle: Text(
+                              '${entry.totalPoints} punts · '
+                              '${entry.validatedBooks} lectures validades · '
+                              '${entry.completedChallenges} reptes completats',
+                            ),
+                          ),
+                        );
+                      }),
+                    ],
                   ],
                 ),
         ),
