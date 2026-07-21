@@ -27,6 +27,9 @@ class JocLectorApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: const Color(0xFF2F7D4F),
+        dialogTheme: const DialogThemeData(
+          insetPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        ),
       ),
       home: _initialHome(Uri.base),
     );

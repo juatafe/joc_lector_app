@@ -25,21 +25,11 @@ class JocStatCard extends StatelessWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
-        side: BorderSide(
-          color: color.withValues(alpha: 0.22),
-        ),
+        side: BorderSide(color: color.withValues(alpha: 0.22)),
       ),
       child: ListTile(
-        leading: Icon(
-          icon,
-          color: color,
-        ),
-        title: Text(
-          title,
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-          ),
-        ),
+        leading: Icon(icon, color: color),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text(subtitle),
       ),
     );

@@ -40,7 +40,9 @@ class CentreLector {
       emailDomini: emailDomini ?? this.emailDomini,
       actiu: actiu ?? this.actiu,
       ranquingPublicActiu: ranquingPublicActiu ?? this.ranquingPublicActiu,
-      notifyTeacherAccessRequestEmail: notifyTeacherAccessRequestEmail ?? this.notifyTeacherAccessRequestEmail,
+      notifyTeacherAccessRequestEmail:
+          notifyTeacherAccessRequestEmail ??
+          this.notifyTeacherAccessRequestEmail,
       dataCreacio: dataCreacio ?? this.dataCreacio,
     );
   }

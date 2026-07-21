@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/responsive_layout.dart';
+
 import '../i18n/app_texts.dart';
 
 class EscolaPublicaPage extends StatelessWidget {
@@ -10,7 +12,7 @@ class EscolaPublicaPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ResponsiveScaffold(
       backgroundColor: _cream,
       appBar: AppBar(
         title: const Text(AppTexts.escolaPublicaTitle),

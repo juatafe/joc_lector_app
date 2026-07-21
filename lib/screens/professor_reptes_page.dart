@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../widgets/responsive_layout.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../i18n/app_texts.dart';
@@ -765,7 +767,7 @@ class _VistaPreviaReptePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final preview = repte.status != EstatRepte.publicat;
-    return Scaffold(
+    return ResponsiveScaffold(
       appBar: AppBar(
         title: const Text('Vore repte'),
         actions: [
@@ -1894,10 +1896,9 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(_titolPas),
-      content: Form(
-        key: _formKey,
-        child: SizedBox(
-          width: 520,
+      content: ResponsiveDialogBody(
+        child: Form(
+          key: _formKey,
           child: SingleChildScrollView(
             controller: _wizardScrollController,
             child: Column(
@@ -2951,9 +2952,8 @@ class _DialogSelectorLlibresCatalegState
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text('Seleccionar llibres'),
-      content: SizedBox(
-        width: 520,
-        height: 520,
+      content: ResponsiveDialogBody(
+        list: true,
         child: Column(
           children: [
             TextField(

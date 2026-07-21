@@ -27,29 +27,25 @@ class JocHeader extends StatelessWidget {
             shape: BoxShape.circle,
             color: JocColors.green.withValues(alpha: 0.12),
           ),
-          child: Icon(
-            icon,
-            size: compact ? 42 : 52,
-            color: JocColors.green,
-          ),
+          child: Icon(icon, size: compact ? 42 : 52, color: JocColors.green),
         ),
         SizedBox(height: compact ? 14 : 18),
         Text(
           title,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: JocColors.darkGreen,
-                fontWeight: FontWeight.w900,
-              ),
+            color: JocColors.darkGreen,
+            fontWeight: FontWeight.w900,
+          ),
         ),
         const SizedBox(height: 8),
         Text(
           subtitle,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Colors.black.withValues(alpha: 0.60),
-                height: 1.35,
-              ),
+            color: Colors.black.withValues(alpha: 0.60),
+            height: 1.35,
+          ),
         ),
       ],
     );

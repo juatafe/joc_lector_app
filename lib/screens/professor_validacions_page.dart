@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/responsive_layout.dart';
+
 import '../i18n/app_texts.dart';
 import '../models/classe_lectora.dart';
 import '../models/llibre.dart';
@@ -342,7 +344,7 @@ class _ProfessorValidacionsPageState extends State<ProfessorValidacionsPage> {
 
     final totalUrgents = totalPendents + totalCalAmpliar + totalNoValidats;
 
-    return Scaffold(
+    return ResponsiveScaffold(
       backgroundColor: const Color(0xFFF7F3E8),
       appBar: AppBar(
         title: const Text(AppTexts.lecturesPerRevisar),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/joc_colors.dart';
+import 'responsive_layout.dart';
 
 class JocPage extends StatelessWidget {
   const JocPage({
@@ -10,6 +11,8 @@ class JocPage extends StatelessWidget {
     this.actions,
     this.floatingActionButton,
     this.padding = const EdgeInsets.all(24),
+    this.contentType = AppContentType.general,
+    this.contentMaxWidth,
   });
 
   final String title;
@@ -17,13 +20,15 @@ class JocPage extends StatelessWidget {
   final List<Widget>? actions;
   final Widget? floatingActionButton;
   final EdgeInsets padding;
+  final AppContentType contentType;
+  final double? contentMaxWidth;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: JocColors.cream,
       appBar: AppBar(
-        title: Text(title),
+        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
         backgroundColor: JocColors.cream,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -34,14 +39,11 @@ class JocPage extends StatelessWidget {
         child: Stack(
           children: [
             const _JocBackgroundDecorations(),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: Padding(
-                  padding: padding,
-                  child: child,
-                ),
-              ),
+            AppContentContainer(
+              type: contentType,
+              maxWidth: contentMaxWidth,
+              verticalPadding: padding.vertical / 2,
+              child: child,
             ),
           ],
         ),

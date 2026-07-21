@@ -5,6 +5,7 @@ import '../services/api_client.dart';
 import '../services/docent_auth_service.dart';
 import '../widgets/joc_header.dart';
 import '../widgets/joc_page.dart';
+import '../widgets/responsive_layout.dart';
 import 'professor_home_page.dart';
 
 class DocentVerifyCodePage extends StatefulWidget {
@@ -103,6 +104,7 @@ class _DocentVerifyCodePageState extends State<DocentVerifyCodePage> {
   @override
   Widget build(BuildContext context) {
     return JocPage(
+      contentType: AppContentType.authentication,
       title: AppTexts.docentVerifyTitle,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       child: ListView(

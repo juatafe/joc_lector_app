@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/responsive_layout.dart';
+
 import '../i18n/app_texts.dart';
 import '../services/api_client.dart';
 import '../services/institucional_odoo_service.dart';
@@ -197,7 +199,8 @@ class _ProfessorPublicActionPageState extends State<ProfessorPublicActionPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ResponsiveScaffold(
+      contentType: AppContentType.authentication,
       backgroundColor: const Color(0xFFF7F3E8),
       appBar: AppBar(
         title: const Text(AppTexts.appName),

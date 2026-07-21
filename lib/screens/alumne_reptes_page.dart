@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/responsive_layout.dart';
+
 import '../i18n/app_texts.dart';
 import '../models/llibre.dart';
 import '../models/effective_student_session.dart';
@@ -131,7 +133,7 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ResponsiveScaffold(
       backgroundColor: const Color(0xFFF7F3E8),
       appBar: AppBar(
         title: const Text(AppTexts.reptesTitle),
@@ -532,8 +534,8 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
       barrierDismissible: true,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Lectures compatibles'),
-        content: SizedBox(
-          width: 420,
+        content: ResponsiveDialogBody(
+          list: true,
           child: compatibles.isEmpty
               ? const Text(
                   'No tens cap lectura registrada que complisca esta casella.\nPots registrar-ne una ara.',
@@ -549,28 +551,41 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
                           'cal_completar': 'Cal completar',
                         }[validation] ??
                         validation;
-                    return ListTile(
-                      title: Text('${reading['title'] ?? ''}'),
-                      subtitle: Text(
-                        [
-                          '${reading['author'] ?? ''}',
-                          '${reading['language'] ?? ''}',
-                          label,
-                          if (reading['linked_elsewhere'] == true)
-                            'Vinculada a una altra casella',
-                        ].where((text) => text.isNotEmpty).join(' · '),
-                      ),
-                      trailing: FilledButton(
-                        onPressed: reading['linked_elsewhere'] == true
-                            ? null
-                            : () => _vincularLectura(
-                                dialogContext,
-                                sheetContext,
-                                repte,
-                                casella,
-                                '${reading['id'] ?? ''}',
-                              ),
-                        child: const Text('Vincular a esta casella'),
+                    return Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              '${reading['title'] ?? ''}',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              [
+                                '${reading['author'] ?? ''}',
+                                '${reading['language'] ?? ''}',
+                                label,
+                                if (reading['linked_elsewhere'] == true)
+                                  'Vinculada a una altra casella',
+                              ].where((text) => text.isNotEmpty).join(' · '),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            FilledButton(
+                              onPressed: reading['linked_elsewhere'] == true
+                                  ? null
+                                  : () => _vincularLectura(
+                                      dialogContext,
+                                      sheetContext,
+                                      repte,
+                                      casella,
+                                      '${reading['id'] ?? ''}',
+                                    ),
+                              child: const Text('Vincular a esta casella'),
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   }).toList(),

@@ -12,6 +12,7 @@ import '../services/passaport_personal_storage_service.dart';
 import '../theme/joc_colors.dart';
 import '../widgets/joc_header.dart';
 import '../widgets/joc_page.dart';
+import '../widgets/responsive_layout.dart';
 import '../widgets/joc_stat_card.dart';
 import 'editar_llibre_cataleg_page.dart';
 import 'fitxa_llibre_page.dart';
@@ -166,11 +167,6 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
     _carregarCataleg();
   }
 
-  void _obrirPrimerLlibre() {
-    if (_llibres.isEmpty) return;
-    _obrirFitxa(_llibres.first);
-  }
-
   void _mostrarLlistat(String titol, List<String> items) {
     showDialog(
       context: context,
@@ -178,8 +174,8 @@ class _CatalegLlibresPageState extends State<CatalegLlibresPage> {
         title: Text(titol),
         content: items.isEmpty
             ? const Text('No hi ha cap element.')
-            : SizedBox(
-                width: double.maxFinite,
+            : ResponsiveDialogBody(
+                list: true,
                 child: ListView.builder(
                   shrinkWrap: true,
                   itemCount: items.length,
@@ -773,8 +769,7 @@ class _TargetaResultatPublic extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (context) => Dialog(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480, maxHeight: 680),
+        child: ResponsiveDialogBody(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(

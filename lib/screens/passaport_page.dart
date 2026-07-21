@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/responsive_layout.dart';
+
 import '../i18n/app_texts.dart';
 import '../models/llibre.dart';
 import '../models/effective_student_session.dart';
@@ -866,7 +868,7 @@ class _PassaportPageState extends State<PassaportPage> {
 
     final indexosVisibles = _indexosVisibles();
 
-    return Scaffold(
+    return ResponsiveScaffold(
       backgroundColor: const Color(0xFFF7F3E8),
       appBar: AppBar(
         title: const Text(AppTexts.passaportTitle),

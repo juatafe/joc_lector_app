@@ -55,11 +55,7 @@ class RoleCard extends StatelessWidget {
                     ? Colors.white.withValues(alpha: 0.16)
                     : _green.withValues(alpha: 0.12),
               ),
-              child: Icon(
-                icon,
-                color: foregroundColor,
-                size: 30,
-              ),
+              child: Icon(icon, color: foregroundColor, size: 30),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -69,16 +65,16 @@ class RoleCard extends StatelessWidget {
                   Text(
                     title,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: foregroundColor,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      color: foregroundColor,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     subtitle,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: subtitleColor,
-                        ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(color: subtitleColor),
                   ),
                 ],
               ),
@@ -89,9 +85,7 @@ class RoleCard extends StatelessWidget {
               height: 42,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: primary
-                    ? Colors.white
-                    : _green.withValues(alpha: 0.10),
+                color: primary ? Colors.white : _green.withValues(alpha: 0.10),
               ),
               child: Icon(
                 Icons.chevron_right_rounded,

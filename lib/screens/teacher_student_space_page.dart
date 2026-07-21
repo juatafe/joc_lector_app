@@ -4,6 +4,7 @@ import '../models/delegated_student_session.dart';
 import '../models/effective_student_session.dart';
 import '../services/delegated_student_service.dart';
 import '../services/llibres_storage_service.dart';
+import '../widgets/responsive_layout.dart';
 import 'passaport_page.dart';
 
 class TeacherStudentSpacePage extends StatefulWidget {
@@ -44,42 +45,10 @@ class _TeacherStudentSpacePageState extends State<TeacherStudentSpacePage> {
       child: Scaffold(
         body: Column(
           children: [
-            Material(
-              color: const Color(0xFFFFE7A3),
-              elevation: 3,
-              child: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.support_agent_rounded),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Assistència docent activa',
-                              style: TextStyle(fontWeight: FontWeight.w800),
-                            ),
-                            Text(
-                              'Estàs utilitzant Joc Lector en l’espai de '
-                              '${widget.session.studentName}. Els canvis quedaran '
-                              'registrats amb la teua identitat docent.',
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      TextButton(
-                        onPressed: _closing ? null : _exit,
-                        child: const Text('Eixir de l’espai lector'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            TeacherAssistanceBanner(
+              session: widget.session,
+              closing: _closing,
+              onExit: _exit,
             ),
             Expanded(
               child: Navigator(
@@ -99,6 +68,90 @@ class _TeacherStudentSpacePageState extends State<TeacherStudentSpacePage> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class TeacherAssistanceBanner extends StatelessWidget {
+  const TeacherAssistanceBanner({
+    super.key,
+    required this.session,
+    required this.closing,
+    required this.onExit,
+  });
+
+  final DelegatedStudentSession session;
+  final bool closing;
+  final VoidCallback onExit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFFFE7A3),
+      elevation: 3,
+      child: SafeArea(
+        bottom: false,
+        child: AppContentContainer(
+          verticalPadding: 10,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final text = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Assistència docent activa',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    'Estàs utilitzant Joc Lector en l’espai de '
+                    '${session.studentName}. Els canvis quedaran '
+                    'registrats amb la teua identitat docent.',
+                  ),
+                ],
+              );
+              final action = TextButton(
+                onPressed: closing ? null : onExit,
+                child: const Text('Eixir de l’espai lector'),
+              );
+              if (constraints.maxWidth < ResponsiveBreakpoints.tablet) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.support_agent_rounded),
+                        SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            'Assistència docent activa',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Espai de ${session.studentName}. Els canvis queden '
+                      'registrats amb la teua identitat docent.',
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Align(alignment: Alignment.centerRight, child: action),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  const Icon(Icons.support_agent_rounded),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(child: text),
+                  const SizedBox(width: AppSpacing.sm),
+                  action,
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

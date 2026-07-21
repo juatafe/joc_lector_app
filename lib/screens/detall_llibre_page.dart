@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/responsive_layout.dart';
+
 import '../models/llibre.dart';
 import 'evidencia_lectura_page.dart';
 
@@ -200,7 +202,7 @@ class _DetallLlibrePageState extends State<DetallLlibrePage> {
 
     final evidenciaCompletada = _llibreActual.teEvidenciaCompleta;
 
-    return Scaffold(
+    return ResponsiveScaffold(
       backgroundColor: const Color(0xFFF7F3E8),
       appBar: AppBar(
         title: const Text('Detall del llibre'),

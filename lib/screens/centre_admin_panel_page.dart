@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/responsive_layout.dart';
+
 import '../i18n/app_texts.dart';
 import '../services/api_client.dart';
 import '../services/centre_admin_auth_storage_service.dart';
@@ -643,7 +645,7 @@ class _CentreAdminPanelPageState extends State<CentreAdminPanelPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ResponsiveScaffold(
       backgroundColor: const Color(0xFFF7F3E8),
       appBar: AppBar(
         title: const Text(AppTexts.centreAdminPanel),

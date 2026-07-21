@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+
+import '../widgets/responsive_layout.dart';
 import 'package:flutter/services.dart';
 
 import '../models/classe_lectora.dart';
@@ -486,7 +488,7 @@ class _ProfessorClassesPageState extends State<ProfessorClassesPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ResponsiveScaffold(
       backgroundColor: const Color(0xFFF7F3E8),
       appBar: AppBar(
         title: const Text(AppTexts.classesTitle),

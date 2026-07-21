@@ -12,6 +12,7 @@ import '../widgets/joc_action_card.dart';
 import '../widgets/joc_header.dart';
 import '../widgets/joc_page.dart';
 import '../widgets/joc_stat_card.dart';
+import '../widgets/responsive_layout.dart';
 import 'professor_alumnes_page.dart';
 import 'professor_progres_page.dart';
 import 'professor_reptes_page.dart';
@@ -222,6 +223,29 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
     return total == 1 ? '1 codi individual' : '$total codis individuals';
   }
 
+  Widget _statPair(Widget first, Widget second) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 560) {
+          return Column(
+            children: [
+              first,
+              const SizedBox(height: AppSpacing.sm),
+              second,
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: first),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(child: second),
+          ],
+        );
+      },
+    );
+  }
+
   void _obrirAlumnes() {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -361,84 +385,65 @@ class _ProfessorClasseDetallPageState extends State<ProfessorClasseDetallPage> {
                               size: 24,
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              'Resum de la classe',
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(
-                                    color: JocColors.darkGreen,
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                            Expanded(
+                              child: Text(
+                                'Resum de la classe',
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      color: JocColors.darkGreen,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                              ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: JocStatCard(
-                                icon: Icons.school_rounded,
-                                title: '${classe.totalAlumnes}',
-                                subtitle: AppTexts.classeAlumnat,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: JocStatCard(
-                                icon: Icons.menu_book_rounded,
-                                title: '$_totalLlibres',
-                                subtitle: 'Llibres:',
-                              ),
-                            ),
-                          ],
+                        _statPair(
+                          JocStatCard(
+                            icon: Icons.school_rounded,
+                            title: '${classe.totalAlumnes}',
+                            subtitle: AppTexts.classeAlumnat,
+                          ),
+                          JocStatCard(
+                            icon: Icons.menu_book_rounded,
+                            title: '$_totalLlibres',
+                            subtitle: 'Llibres:',
+                          ),
                         ),
                         const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: JocStatCard(
-                                icon: Icons.hourglass_top_rounded,
-                                title: '$_pendents',
-                                subtitle: AppTexts.classeLecturesPendents,
-                                color: tePendents
-                                    ? JocColors.warning
-                                    : JocColors.info,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: JocStatCard(
-                                icon: Icons.verified_rounded,
-                                title: '$_validats',
-                                subtitle: AppTexts.classeLecturesRevisades,
-                              ),
-                            ),
-                          ],
+                        _statPair(
+                          JocStatCard(
+                            icon: Icons.hourglass_top_rounded,
+                            title: '$_pendents',
+                            subtitle: AppTexts.classeLecturesPendents,
+                            color: tePendents
+                                ? JocColors.warning
+                                : JocColors.info,
+                          ),
+                          JocStatCard(
+                            icon: Icons.verified_rounded,
+                            title: '$_validats',
+                            subtitle: AppTexts.classeLecturesRevisades,
+                          ),
                         ),
                         const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: JocStatCard(
-                                icon: Icons.edit_note_rounded,
-                                title: '$_calAmpliar',
-                                subtitle: AppTexts.passaportCalAmpliar,
-                                color: _calAmpliar > 0
-                                    ? JocColors.warning
-                                    : JocColors.info,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: JocStatCard(
-                                icon: Icons.cancel_rounded,
-                                title: '$_noValidats',
-                                subtitle: AppTexts.passaportNoValidats,
-                                color: _noValidats > 0
-                                    ? JocColors.danger
-                                    : JocColors.info,
-                              ),
-                            ),
-                          ],
+                        _statPair(
+                          JocStatCard(
+                            icon: Icons.edit_note_rounded,
+                            title: '$_calAmpliar',
+                            subtitle: AppTexts.passaportCalAmpliar,
+                            color: _calAmpliar > 0
+                                ? JocColors.warning
+                                : JocColors.info,
+                          ),
+                          JocStatCard(
+                            icon: Icons.cancel_rounded,
+                            title: '$_noValidats',
+                            subtitle: AppTexts.passaportNoValidats,
+                            color: _noValidats > 0
+                                ? JocColors.danger
+                                : JocColors.info,
+                          ),
                         ),
                         const SizedBox(height: 8),
                         JocStatCard(

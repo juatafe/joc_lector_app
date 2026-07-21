@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../widgets/responsive_layout.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../i18n/app_texts.dart';
@@ -434,7 +436,8 @@ class _EntrarCodiPageState extends State<EntrarCodiPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ResponsiveScaffold(
+      contentType: AppContentType.authentication,
       backgroundColor: const Color(0xFFF7F3E8),
       appBar: AppBar(
         title: const Text(AppTexts.entrarPassaportTitle),

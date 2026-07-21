@@ -410,7 +410,7 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: _idiomaSeleccionada.isEmpty
+                initialValue: _idiomaSeleccionada.isEmpty
                     ? null
                     : _idiomaSeleccionada,
                 decoration: const InputDecoration(
@@ -426,7 +426,10 @@ class _EditarLlibreCatalegPageState extends State<EditarLlibreCatalegPage> {
                   DropdownMenuItem(value: 'Francès', child: Text('Francès')),
                   DropdownMenuItem(value: 'Alemany', child: Text('Alemany')),
                   DropdownMenuItem(value: 'Italià', child: Text('Italià')),
-                  DropdownMenuItem(value: 'Portuguès', child: Text('Portuguès')),
+                  DropdownMenuItem(
+                    value: 'Portuguès',
+                    child: Text('Portuguès'),
+                  ),
                   DropdownMenuItem(value: 'Japonès', child: Text('Japonès')),
                   DropdownMenuItem(value: 'Xinès', child: Text('Xinès')),
                   DropdownMenuItem(value: 'Àrab', child: Text('Àrab')),

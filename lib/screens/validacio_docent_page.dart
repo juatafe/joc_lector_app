@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/responsive_layout.dart';
+
 import '../i18n/app_texts.dart';
 import '../models/llibre.dart';
 import '../models/llibre_cataleg.dart';
@@ -53,7 +55,7 @@ class _ValidacioDocentPageState extends State<ValidacioDocentPage> {
         .where((llibre) => llibre.validacio == LlibreValidacio.pendent)
         .length;
 
-    return Scaffold(
+    return ResponsiveScaffold(
       backgroundColor: const Color(0xFFF7F3E8),
       appBar: AppBar(
         title: const Text(AppTexts.revisioDocent),
@@ -324,7 +326,7 @@ class _DetallValidacioDocentPageState extends State<DetallValidacioDocentPage> {
         llibre.llibreId.trim().isEmpty ||
         (_llibreCataleg?.pendentRevisio ?? false);
 
-    return Scaffold(
+    return ResponsiveScaffold(
       backgroundColor: const Color(0xFFF7F3E8),
       appBar: AppBar(
         title: const Text(AppTexts.validacioDetallTitle),

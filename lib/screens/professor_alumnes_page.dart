@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../widgets/responsive_layout.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -250,7 +252,7 @@ $etiquetes
   Widget build(BuildContext context) {
     final alumnes = _classe.alumnes;
 
-    return Scaffold(
+    return ResponsiveScaffold(
       backgroundColor: const Color(0xFFF7F3E8),
       appBar: AppBar(
         title: const Text(AppTexts.llistatCodisAlumnat),
@@ -426,7 +428,7 @@ class _CredencialAlumnePage extends StatelessWidget {
     final ordre = alumne.ordre.toString().padLeft(2, '0');
     final qrUrl = _qrUrl();
 
-    return Scaffold(
+    return ResponsiveScaffold(
       backgroundColor: const Color(0xFFF7F3E8),
       appBar: AppBar(
         title: const Text('Credencial de lectura'),

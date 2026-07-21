@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/responsive_layout.dart';
+
 import '../i18n/app_texts.dart';
 import '../models/llibre.dart';
 
@@ -167,7 +169,8 @@ class _EvidenciaLecturaPageState extends State<EvidenciaLecturaPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ResponsiveScaffold(
+      contentType: AppContentType.form,
       backgroundColor: const Color(0xFFF7F3E8),
       appBar: AppBar(
         title: const Text(AppTexts.evidenciaTitle),
