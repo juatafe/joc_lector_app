@@ -17,8 +17,29 @@ import 'package:joc_lector/presentation/bingo_condition_presenter.dart';
 import 'package:joc_lector/services/cataleg_llibres_service.dart';
 import 'package:joc_lector/services/odoo_sync_service.dart';
 import 'package:joc_lector/services/teacher_classes_repository.dart';
+import 'package:joc_lector/services/challenge_scoring_rules.dart';
 
 void main() {
+  test('Les regles de puntuació dels reptes són centrals i no editables', () {
+    final collection = ChallengeScoringRules.preview(
+      type: TipusRepte.colleccio,
+      requiredItems: 3,
+    );
+    final bingo = ChallengeScoringRules.preview(type: TipusRepte.bingo);
+    expect(collection.maximumPoints, 30);
+    expect(collection.completionBonus, 15);
+    expect(bingo.lines, contains('18 punts per completar una línia'));
+    expect(bingo.maximumPoints, 126);
+
+    final screen = File(
+      'lib/screens/professor_reptes_page.dart',
+    ).readAsStringSync();
+    final api = File('lib/services/odoo_api_service.dart').readAsStringSync();
+    expect(screen, isNot(contains('Punts històrics del repte')));
+    expect(screen, isNot(contains('_puntsController')));
+    expect(api, isNot(contains("'punts': repte.punts")));
+  });
+
   test('El servidor substituïx classes institucionals antigues', () {
     const antiga = ClasseLectora(
       nom: 'Club lector de prova',

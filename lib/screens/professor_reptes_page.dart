@@ -13,6 +13,7 @@ import '../services/classes_storage_service.dart';
 import '../services/llibres_storage_service.dart';
 import '../services/odoo_api_service.dart';
 import '../services/reptes_storage_service.dart';
+import '../services/challenge_scoring_rules.dart';
 import '../theme/joc_colors.dart';
 import '../widgets/joc_header.dart';
 import '../widgets/joc_page.dart';
@@ -935,7 +936,6 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
   final _titolController = TextEditingController();
   final _descripcioController = TextEditingController();
   final _objectiuController = TextEditingController(text: '3');
-  final _puntsController = TextEditingController(text: '10');
   final _etiquetesController = TextEditingController();
   final _llibresObjectiuController = TextEditingController();
   final _preguntaEnigmaController = TextEditingController();
@@ -980,7 +980,6 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     _titolController.dispose();
     _descripcioController.dispose();
     _objectiuController.dispose();
-    _puntsController.dispose();
     _etiquetesController.dispose();
     _llibresObjectiuController.dispose();
     _preguntaEnigmaController.dispose();
@@ -1013,7 +1012,6 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     _titolController.text = inicial.titol;
     _descripcioController.text = inicial.descripcio;
     _objectiuController.text = inicial.objectiu.toString();
-    _puntsController.text = inicial.punts.toString();
     _tipusSeleccionat = inicial.tipus;
     _dataInici = DateTime.tryParse(inicial.dataInici);
     _dataFi = DateTime.tryParse(inicial.dataFi);
@@ -1478,7 +1476,7 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
       llibresObjectiu: _llibresObjectiu.map(_llibreRepte).toList(),
       bingoCaselles: _crearCasellesBingo(),
       modeCompletat: _modeCompletatSeleccionat,
-      punts: int.tryParse(_puntsController.text.trim()) ?? 0,
+      punts: _scorePreview.completionBonus,
       status: widget.inicial?.status ?? EstatRepte.esborrany,
       publishedAt: widget.inicial?.publishedAt ?? '',
       finishedAt: widget.inicial?.finishedAt ?? '',
@@ -2091,36 +2089,6 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
           ),
         ),
         const SizedBox(height: 12),
-        if (_tipusSeleccionat == TipusRepte.bingo)
-          const Card(
-            child: ListTile(
-              leading: Icon(Icons.verified_rounded),
-              title: Text('Recompensa oficial'),
-              subtitle: Text(
-                'Joc Lector calcularà els punts automàticament segons la mida, '
-                'la fita, la modalitat i l’àmbit.',
-              ),
-            ),
-          )
-        else
-          TextFormField(
-            controller: _puntsController,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Punts històrics del repte',
-              border: OutlineInputBorder(),
-              prefixIcon: Icon(Icons.stars_rounded),
-            ),
-            validator: (value) {
-              final text = value?.trim() ?? '';
-              if (text.isEmpty) return null;
-              final punts = int.tryParse(text);
-              if (punts == null || punts < 0) {
-                return 'Cal indicar punts vàlids.';
-              }
-              return null;
-            },
-          ),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -2207,13 +2175,35 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
         _resumFila(AppTexts.repteDescripcioFinal, _descripcioFinalRepte),
         if (dates.isNotEmpty) _resumFila('Dates', dates),
         _resumFila(AppTexts.objectiuRepte, objectiu),
-        _resumFila(
-          'Recompensa',
-          _tipusSeleccionat == TipusRepte.bingo
-              ? 'Punts oficials calculats per Joc Lector'
-              : '${_puntsController.text.trim()} punts històrics',
-        ),
         ..._resumConfiguracio(),
+        const SizedBox(height: 16),
+        Card(
+          color: JocColors.green.withValues(alpha: 0.08),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Puntuació',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ..._scorePreview.lines.map(Text.new),
+                Text(
+                  'Bonificació màxima: ${_scorePreview.maximumPoints} punts',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Cada lectura validada sumarà, a més, els 10 punts lectors habituals.',
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -2282,6 +2272,33 @@ class _DialogCrearRepteState extends State<_DialogCrearRepte> {
     }
 
     return _objectiuController.text.trim();
+  }
+
+  ChallengeScorePreview get _scorePreview {
+    var requiredItems = int.tryParse(_objectiuController.text.trim()) ?? 0;
+    if (_tipusSeleccionat == TipusRepte.colleccio) {
+      final categories = _separarValors(_etiquetesController.text).length;
+      if (_modeColleccio == ModeCompletatRepte.totes) {
+        requiredItems = categories;
+      } else if (categories > 0) {
+        requiredItems = requiredItems.clamp(0, categories);
+      }
+    } else if (_tipusSeleccionat == TipusRepte.lecturesConcretes) {
+      final books = _llibresObjectiu.isNotEmpty
+          ? _llibresObjectiu.length
+          : _separarValors(_llibresObjectiuController.text).length;
+      if (_modeLecturesConcretes == ModeCompletatRepte.totes) {
+        requiredItems = books;
+      } else if (books > 0) {
+        requiredItems = requiredItems.clamp(0, books);
+      }
+    } else if (_tipusSeleccionat == TipusRepte.atrapaBandera) {
+      requiredItems = _fitesGimcana.length;
+    }
+    return ChallengeScoringRules.preview(
+      type: _tipusSeleccionat,
+      requiredItems: requiredItems,
+    );
   }
 
   String get _labelModeActual {

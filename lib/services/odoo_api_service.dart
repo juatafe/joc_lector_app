@@ -522,7 +522,6 @@ class OdooApiService {
       'tipus': repte.tipus,
       'type': repte.tipus,
       'objectiu': repte.objectiu,
-      'punts': repte.punts,
       'codi_classe': repte.codiClasse,
       'class_code': repte.codiClasse,
       'data_inici': repte.dataInici,
