@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../i18n/app_texts.dart';
 import '../models/llibre.dart';
+import '../models/effective_student_session.dart';
 import '../models/repte_lector.dart';
 import '../presentation/bingo_condition_presenter.dart';
 import '../services/odoo_api_service.dart';
-import '../services/odoo_backend_config_service.dart';
 import '../services/reptes_storage_service.dart';
 import 'afegir_llibre_page.dart';
 
@@ -17,6 +17,7 @@ class AlumneReptesPage extends StatefulWidget {
     this.delegatedToken = '',
     this.delegatedStudentId = '',
     this.onReadingAdded,
+    this.effectiveSession,
   });
 
   final String codiClasse;
@@ -24,6 +25,7 @@ class AlumneReptesPage extends StatefulWidget {
   final String delegatedToken;
   final String delegatedStudentId;
   final Future<void> Function(Llibre llibre)? onReadingAdded;
+  final EffectiveStudentSession? effectiveSession;
 
   @override
   State<AlumneReptesPage> createState() => _AlumneReptesPageState();
@@ -42,17 +44,23 @@ class _AlumneReptesPageState extends State<AlumneReptesPage> {
   Future<void> _carregarReptes() async {
     var reptes = <RepteLector>[];
     try {
-      final state = await OdooBackendConfigService.carregar();
-      final token = widget.delegatedToken.isNotEmpty
-          ? widget.delegatedToken
-          : state.alumneToken;
-      final appUid = widget.delegatedStudentId.isNotEmpty
-          ? widget.delegatedStudentId
-          : state.appUid;
-      if (token.isNotEmpty) {
+      final explicitDelegated =
+          widget.effectiveSession ??
+          (widget.delegatedToken.isNotEmpty
+              ? EffectiveStudentSession(
+                  token: widget.delegatedToken,
+                  studentId: widget.delegatedStudentId,
+                  origin: StudentSessionOrigin.teacherAssistance,
+                  institutional: true,
+                )
+              : null);
+      final session = await EffectiveStudentSession.resolve(
+        delegatedSession: explicitDelegated,
+      );
+      if (session.hasEffectiveStudentAccess) {
         reptes = await OdooApiService().carregarReptesAlumne(
-          token: token,
-          appUid: appUid,
+          token: session.token,
+          appUid: session.studentId,
           codiClasse: widget.codiClasse,
         );
       }

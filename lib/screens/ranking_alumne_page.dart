@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../i18n/app_texts.dart';
 import '../models/odoo_sync.dart';
+import '../models/effective_student_session.dart';
 import '../services/odoo_api_service.dart';
-import '../services/odoo_backend_config_service.dart';
-import 'entrar_codi_page.dart';
 
 class RankingAlumnePage extends StatefulWidget {
-  const RankingAlumnePage({super.key});
+  const RankingAlumnePage({super.key, this.effectiveSession});
+
+  final EffectiveStudentSession? effectiveSession;
 
   @override
   State<RankingAlumnePage> createState() => _RankingAlumnePageState();
@@ -33,9 +34,11 @@ class _RankingAlumnePageState extends State<RankingAlumnePage> {
     });
 
     try {
-      final state = await OdooBackendConfigService.carregar();
+      final session = await EffectiveStudentSession.resolve(
+        delegatedSession: widget.effectiveSession,
+      );
 
-      if (state.alumneToken.isEmpty || state.appUid.isEmpty) {
+      if (!session.hasEffectiveStudentAccess) {
         if (!mounted) {
           return;
         }
@@ -50,8 +53,8 @@ class _RankingAlumnePageState extends State<RankingAlumnePage> {
       }
 
       final ranking = await OdooApiService().carregarRankingMeu(
-        token: state.alumneToken,
-        appUid: state.appUid,
+        token: session.token,
+        appUid: session.studentId,
       );
 
       if (!mounted) return;
@@ -123,26 +126,17 @@ class _RankingAlumnePageState extends State<RankingAlumnePage> {
                         AppTexts.rankingSenseSessioSubtitle,
                         textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 16),
-                      FilledButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const EntrarCodiPage(),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.qr_code_rounded),
-                        label: const Text(AppTexts.connectarAmbCodiCentre),
-                      ),
                     ],
                   ),
                 )
-              : ranking == null
+              : ranking == null ||
+                    (ranking.totalClasse == 0 &&
+                        ranking.totalCentre == 0 &&
+                        ranking.totalGlobal == 0)
               ? Center(
                   child: Text(
                     _error.isEmpty
-                        ? 'Encara no hi ha dades de posició.'
+                        ? 'Encara no hi ha prou activitat per mostrar una posició.'
                         : 'No s’ha pogut carregar la posició.\n$_error',
                     textAlign: TextAlign.center,
                   ),

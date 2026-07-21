@@ -10,11 +10,64 @@ import 'package:joc_lector/models/classe_lectora.dart';
 import 'package:joc_lector/models/llibre_cataleg.dart';
 import 'package:joc_lector/models/resultat_llibre_public.dart';
 import 'package:joc_lector/models/repte_lector.dart';
+import 'package:joc_lector/models/delegated_student_session.dart';
+import 'package:joc_lector/models/effective_student_session.dart';
 import 'package:joc_lector/presentation/bingo_condition_presenter.dart';
 import 'package:joc_lector/services/cataleg_llibres_service.dart';
 import 'package:joc_lector/services/odoo_sync_service.dart';
 
 void main() {
+  test('La sessió delegada aporta el context institucional complet', () {
+    final delegated = DelegatedStudentSession.fromJson({
+      'delegated_token': 'delegated-token',
+      'mode': 'student_assistance',
+      'date_expires': '2026-07-21T18:00:00',
+      'permissions': ['student_read', 'student_submit'],
+      'student': {
+        'id': 7,
+        'name': 'id01-rabosa',
+        'enrollment_id': 11,
+        'enrollment_state': 'active',
+        'class_id': 3,
+        'class_name': 'La que voldria',
+        'centre_id': 2,
+        'passport_id': 13,
+        'reader_code': 'RABOSA01',
+      },
+    });
+    final effective = EffectiveStudentSession.delegated(delegated);
+
+    expect(effective.origin, StudentSessionOrigin.teacherAssistance);
+    expect(effective.hasEffectiveStudentAccess, isTrue);
+    expect(effective.institutional, isTrue);
+    expect(effective.enrollmentId, '11');
+    expect(effective.classId, '3');
+    expect(effective.centreId, '2');
+    expect(effective.passportId, '13');
+    expect(effective.readerCode, 'RABOSA01');
+  });
+
+  test('La posició usa el context efectiu i no oferix vinculació', () {
+    final source = File(
+      'lib/screens/ranking_alumne_page.dart',
+    ).readAsStringSync();
+    expect(source, contains('EffectiveStudentSession.resolve'));
+    expect(source, isNot(contains('EntrarCodiPage')));
+    expect(source, isNot(contains('connectarAmbCodiCentre')));
+  });
+
+  test('La portada no duplica el llistat i Progrés obri espai lector', () {
+    final home = File(
+      'lib/screens/professor_classe_detall_page.dart',
+    ).readAsStringSync();
+    final progress = File(
+      'lib/screens/professor_progres_page.dart',
+    ).readAsStringSync();
+    expect(home, isNot(contains("// Llistat d'alumnat")));
+    expect(progress, contains("label: const Text('Vore espai lector')"));
+    expect(progress, contains('TeacherStudentSpacePage(session: session)'));
+  });
+
   test(
     'Les caselles de bingo mostren condicions naturals i estat del servidor',
     () {

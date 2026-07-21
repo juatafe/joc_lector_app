@@ -7,6 +7,12 @@ class DelegatedStudentSession {
     required this.expiresAt,
     this.mode = 'student_preview',
     this.permissions = const [],
+    this.enrollmentId = '',
+    this.classId = '',
+    this.centreId = '',
+    this.passportId = '',
+    this.readerCode = '',
+    this.enrollmentActive = true,
   });
 
   final String token;
@@ -16,6 +22,12 @@ class DelegatedStudentSession {
   final String expiresAt;
   final String mode;
   final List<String> permissions;
+  final String enrollmentId;
+  final String classId;
+  final String centreId;
+  final String passportId;
+  final String readerCode;
+  final bool enrollmentActive;
 
   bool get assistanceActive => mode == 'student_assistance';
 
@@ -28,6 +40,12 @@ class DelegatedStudentSession {
       expiresAt: expiresAt,
       mode: mode ?? this.mode,
       permissions: permissions ?? this.permissions,
+      enrollmentId: enrollmentId,
+      classId: classId,
+      centreId: centreId,
+      passportId: passportId,
+      readerCode: readerCode,
+      enrollmentActive: enrollmentActive,
     );
   }
 
@@ -45,6 +63,13 @@ class DelegatedStudentSession {
       permissions: (json['permissions'] is List)
           ? (json['permissions'] as List).map((value) => '$value').toList()
           : const [],
+      enrollmentId: '${student['enrollment_id'] ?? ''}',
+      classId: '${student['class_id'] ?? ''}',
+      centreId: '${student['centre_id'] ?? ''}',
+      passportId: '${student['passport_id'] ?? ''}',
+      readerCode: '${student['reader_code'] ?? ''}',
+      enrollmentActive:
+          '${student['enrollment_state'] ?? 'active'}' == 'active',
     );
   }
 }

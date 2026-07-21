@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/delegated_student_session.dart';
+import '../models/effective_student_session.dart';
 import '../services/delegated_student_service.dart';
 import '../services/llibres_storage_service.dart';
 import 'passaport_page.dart';
@@ -89,6 +90,9 @@ class _TeacherStudentSpacePageState extends State<TeacherStudentSpacePage> {
                     alumneEtiqueta: widget.session.studentName,
                     codiAcces: '',
                     delegatedToken: widget.session.token,
+                    effectiveSession: EffectiveStudentSession.delegated(
+                      widget.session,
+                    ),
                     onExitDelegated: _exit,
                   ),
                 ),

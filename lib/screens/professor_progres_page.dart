@@ -4,10 +4,12 @@ import '../i18n/app_texts.dart';
 import '../models/classe_lectora.dart';
 import '../models/llibre.dart';
 import '../services/llibres_storage_service.dart';
+import '../services/delegated_student_service.dart';
 import '../theme/joc_colors.dart';
 import '../widgets/joc_header.dart';
 import '../widgets/joc_page.dart';
 import '../widgets/joc_stat_card.dart';
+import 'teacher_student_space_page.dart';
 
 class ProfessorProgresPage extends StatefulWidget {
   const ProfessorProgresPage({super.key, required this.classe});
@@ -168,6 +170,27 @@ class _ProfessorProgresPageState extends State<ProfessorProgresPage> {
     }
 
     return JocColors.info;
+  }
+
+  Future<void> _obrirEspaiLector(AlumneClasse alumne) async {
+    if (alumne.serverId.isEmpty) return;
+    try {
+      final session = await const DelegatedStudentService().open(
+        alumne.serverId,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => TeacherStudentSpacePage(session: session),
+        ),
+      );
+      await _carregarProgres();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No s’ha pogut obrir l’espai lector.')),
+      );
+    }
   }
 
   Widget _xip(String text, Color color, IconData icon) {
@@ -476,6 +499,17 @@ class _ProfessorProgresPageState extends State<ProfessorProgresPage> {
                                   ),
                                 ],
                               ],
+                            ),
+                            const SizedBox(height: 12),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: FilledButton.icon(
+                                onPressed: info.alumne.serverId.isEmpty
+                                    ? null
+                                    : () => _obrirEspaiLector(info.alumne),
+                                icon: const Icon(Icons.open_in_new_rounded),
+                                label: const Text('Vore espai lector'),
+                              ),
                             ),
                           ],
                         ),

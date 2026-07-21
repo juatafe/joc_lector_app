@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../i18n/app_texts.dart';
 import '../models/llibre.dart';
+import '../models/effective_student_session.dart';
 import '../services/alumne_context_service.dart';
 import '../services/llibres_storage_service.dart';
 import '../services/odoo_backend_config_service.dart';
@@ -23,6 +24,7 @@ class PassaportPage extends StatefulWidget {
     this.codiAcces = '',
     this.delegatedToken = '',
     this.onExitDelegated,
+    this.effectiveSession,
   });
 
   final String codiClasse;
@@ -31,6 +33,7 @@ class PassaportPage extends StatefulWidget {
   final String codiAcces;
   final String delegatedToken;
   final Future<void> Function()? onExitDelegated;
+  final EffectiveStudentSession? effectiveSession;
 
   @override
   State<PassaportPage> createState() => _PassaportPageState();
@@ -474,9 +477,12 @@ class _PassaportPageState extends State<PassaportPage> {
   }
 
   void _obrirRanking() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => const RankingAlumnePage()));
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            RankingAlumnePage(effectiveSession: widget.effectiveSession),
+      ),
+    );
   }
 
   void _obrirReptes() {
@@ -488,6 +494,7 @@ class _PassaportPageState extends State<PassaportPage> {
           delegatedToken: widget.delegatedToken,
           delegatedStudentId: widget.alumneId,
           onReadingAdded: _incorporarLlibre,
+          effectiveSession: widget.effectiveSession,
         ),
       ),
     );
