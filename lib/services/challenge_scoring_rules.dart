@@ -22,7 +22,7 @@ class ChallengeScoringRules {
   }) {
     switch (type) {
       case TipusRepte.colleccio:
-        return _items(requiredItems, 'categoria', 5, 15);
+        return _items(requiredItems, 'fita de la col·lecció', 5, 15);
       case TipusRepte.lecturesConcretes:
         return _items(requiredItems, 'lectura requerida', 5, 15);
       case TipusRepte.atrapaBandera:

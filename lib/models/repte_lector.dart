@@ -636,15 +636,31 @@ class RepteLector {
       json['bingoCaselles'] ?? json['bingo_caselles'] ?? json['bingo_cells'],
     );
 
+    final rawTipus = _readString(
+      json['tipus'] ?? json['type'] ?? json['challenge_type'],
+    );
+    final tipus = switch (rawTipus) {
+      'collection' ||
+      'reading_collection' ||
+      'collection_challenge' => TipusRepte.colleccio,
+      'reading_count' || 'books' => TipusRepte.llibres,
+      'pages' => TipusRepte.pagines,
+      'reviews' => TipusRepte.ressenyes,
+      'period' => TipusRepte.periode,
+      'specific_books' => TipusRepte.lecturesConcretes,
+      'scavenger_hunt' => TipusRepte.atrapaBandera,
+      'riddle' => TipusRepte.enigma,
+      '' => TipusRepte.llibres,
+      _ => rawTipus,
+    };
+
     return RepteLector(
       id: _readString(json['id'] ?? json['server_id']),
       titol: _readString(json['titol'] ?? json['name'] ?? json['title']),
       descripcio: _readString(
         json['descripcio'] ?? json['description'] ?? json['resum'],
       ),
-      tipus: _readString(json['tipus'] ?? json['type']).isEmpty
-          ? TipusRepte.llibres
-          : _readString(json['tipus'] ?? json['type']),
+      tipus: tipus,
       objectiu: _readInt(json['objectiu'] ?? json['target'] ?? json['goal']),
       codiClasse: _readString(
         json['codiClasse'] ?? json['codi_classe'] ?? json['class_code'],

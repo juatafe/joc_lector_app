@@ -647,6 +647,12 @@ class _TarjaRepte extends StatelessWidget {
       case TipusRepte.enigma:
         return '1 ${TipusRepte.label(TipusRepte.enigma).toLowerCase()}';
       case TipusRepte.colleccio:
+        final categories = repte.etiquetesObjectiu.length;
+        final total = categories * repte.readingsPerCategory;
+        return '$categories ${categories == 1 ? 'categoria' : 'categories'} · '
+            '${repte.readingsPerCategory} '
+            '${repte.readingsPerCategory == 1 ? 'lectura' : 'lectures'} per categoria · '
+            '$total lectures necessàries';
       case TipusRepte.lecturesConcretes:
         return repte.etiquetesObjectiu.join(', ');
       default:
@@ -670,6 +676,81 @@ class _VistaPreviaReptePage extends StatelessWidget {
 
   final RepteLector repte;
   final VoidCallback onEdit;
+
+  String _dataLlegible(String value) {
+    final data = DateTime.tryParse(value);
+    if (data == null) return value;
+    return '${data.day.toString().padLeft(2, '0')}/'
+        '${data.month.toString().padLeft(2, '0')}/${data.year}';
+  }
+
+  List<Widget> _contingutEspecific(BuildContext context) {
+    final puntuacio = ChallengeScoringRules.preview(
+      type: repte.tipus,
+      requiredItems: repte.tipus == TipusRepte.atrapaBandera
+          ? repte.fites.length
+          : repte.objectiu,
+    );
+    final bonificacio = <Widget>[
+      const SizedBox(height: 16),
+      Text('Bonificació', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 6),
+      ...puntuacio.lines.map((line) => Text('• $line')),
+      Text('• Màxim: ${puntuacio.maximumPoints} punts'),
+      const SizedBox(height: 8),
+      const Text(
+        'Cada lectura validada suma també els 10 punts lectors habituals.',
+      ),
+    ];
+
+    switch (repte.tipus) {
+      case TipusRepte.colleccio:
+        final categories = repte.etiquetesObjectiu;
+        final total = categories.length * repte.readingsPerCategory;
+        return [
+          Text('Categories', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 6),
+          if (categories.isEmpty)
+            const Text('No hi ha categories configurades.')
+          else
+            ...categories.map((categoria) => Text('• $categoria')),
+          const SizedBox(height: 10),
+          Text(
+            '${repte.readingsPerCategory} '
+            '${repte.readingsPerCategory == 1 ? 'lectura' : 'lectures'} per categoria',
+          ),
+          Text(
+            'Total mínim: $total '
+            '${total == 1 ? 'lectura validada' : 'lectures validades'}',
+          ),
+          ...bonificacio,
+          const SizedBox(height: 12),
+        ];
+      case TipusRepte.llibres:
+      case TipusRepte.pagines:
+      case TipusRepte.ressenyes:
+      case TipusRepte.periode:
+      case TipusRepte.lecturesConcretes:
+      case TipusRepte.atrapaBandera:
+      case TipusRepte.enigma:
+      case TipusRepte.personalitzat:
+        return [
+          Text(
+            'Objectiu: ${repte.objectiu} ${TipusRepte.labelObjectiu(repte.tipus)}',
+          ),
+          ...bonificacio,
+          const SizedBox(height: 12),
+        ];
+      default:
+        debugPrint('Tipus de repte desconegut: ${repte.tipus}');
+        return const [
+          Text(
+            'No s’ha pogut carregar la configuració específica d’este repte.',
+          ),
+          SizedBox(height: 12),
+        ];
+    }
+  }
 
   String _textCasella(BingoCasellaRepte cell) {
     final value = cell.valorCondicio.trim();
@@ -809,101 +890,115 @@ class _VistaPreviaReptePage extends StatelessWidget {
             Text(repte.descripcio),
           ],
           const SizedBox(height: 12),
-          Text(
-            '${EstatRepte.label(repte.status)} · ${repte.bingoRows} × ${repte.bingoColumns} · '
-            '${repte.bingoCaselles.length} caselles',
-          ),
+          Text('Estat: ${EstatRepte.label(repte.status)}'),
           const SizedBox(height: 20),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final visualColumns = constraints.maxWidth < 600
-                  ? 2
-                  : repte.bingoColumns.clamp(2, 6);
-              return GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: repte.bingoCaselles.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: visualColumns,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                  childAspectRatio: 1.05,
-                ),
-                itemBuilder: (context, index) {
-                  final cell = repte.bingoCaselles[index];
-                  final posicio = repte.bingoPosicio(index);
-                  final estat = cell.completada ? 'completada' : 'pendent';
-                  return Semantics(
-                    button: true,
-                    label:
-                        'Fila ${posicio.fila}, columna ${posicio.columna}. '
-                        '${_textCasella(cell)}. Estat $estat.',
-                    child: ExcludeSemantics(
-                      child: InkWell(
-                        onTap: () => showDialog<void>(
-                          context: context,
-                          builder: (_) => AlertDialog(
-                            title: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(posicio.titol),
-                                Text(
-                                  posicio.resum,
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
+          if (repte.tipus == TipusRepte.bingo) ...[
+            Text(
+              '${repte.bingoRows} × ${repte.bingoColumns} · '
+              '${repte.bingoCaselles.length} caselles configurades',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final visualColumns = constraints.maxWidth < 600
+                    ? 2
+                    : repte.bingoColumns.clamp(2, 6);
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: repte.bingoCaselles.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: visualColumns,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    childAspectRatio: 1.05,
+                  ),
+                  itemBuilder: (context, index) {
+                    final cell = repte.bingoCaselles[index];
+                    final posicio = repte.bingoPosicio(index);
+                    final estat = cell.completada ? 'completada' : 'pendent';
+                    return Semantics(
+                      button: true,
+                      label:
+                          'Fila ${posicio.fila}, columna ${posicio.columna}. '
+                          '${_textCasella(cell)}. Estat $estat.',
+                      child: ExcludeSemantics(
+                        child: InkWell(
+                          onTap: () => showDialog<void>(
+                            context: context,
+                            builder: (_) => AlertDialog(
+                              title: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(posicio.titol),
+                                  Text(
+                                    posicio.resum,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                              content: Text(_textCasella(cell)),
                             ),
-                            content: Text(_textCasella(cell)),
                           ),
-                        ),
-                        child: Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  posicio.etiqueta,
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant,
+                          child: Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    posicio.etiqueta,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Expanded(
+                                    child: Text(
+                                      _textCasella(cell),
+                                      maxLines: 6,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
                                         fontWeight: FontWeight.w700,
                                       ),
-                                ),
-                                const SizedBox(height: 6),
-                                Expanded(
-                                  child: Text(
-                                    _textCasella(cell),
-                                    maxLines: 6,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                },
-              );
-            },
-          ),
-          const SizedBox(height: 20),
-          if (repte.bingoLineEnabled)
-            Text(
-              'Recompensa per línia: ${repte.bingoLinePoints} punts lectors',
+                    );
+                  },
+                );
+              },
             ),
-          if (repte.bingoFullEnabled)
-            Text(
-              'Recompensa pel cartó: ${repte.bingoFullPoints} punts lectors',
-            ),
-          if (repte.dataFi.isNotEmpty) Text('Data límit: ${repte.dataFi}'),
+            const SizedBox(height: 20),
+            if (repte.bingoLineEnabled)
+              Text(
+                'Recompensa per línia: ${repte.bingoLinePoints} punts lectors',
+              ),
+            if (repte.bingoFullEnabled)
+              Text(
+                'Recompensa pel cartó: ${repte.bingoFullPoints} punts lectors',
+              ),
+            const Text('Màxim: 126 punts'),
+          ] else
+            ..._contingutEspecific(context),
+          if (repte.dataInici.isNotEmpty)
+            Text('Data d’inici: ${_dataLlegible(repte.dataInici)}'),
+          if (repte.dataFi.isNotEmpty)
+            Text('Data límit: ${_dataLlegible(repte.dataFi)}'),
           const SizedBox(height: 20),
           Wrap(
             spacing: 8,
@@ -914,16 +1009,18 @@ class _VistaPreviaReptePage extends StatelessWidget {
                 icon: const Icon(Icons.edit_rounded),
                 label: const Text('Editar'),
               ),
-              OutlinedButton.icon(
-                onPressed: () => _obrirPdf(context),
-                icon: const Icon(Icons.picture_as_pdf_rounded),
-                label: const Text('Vore PDF'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => _enviarEmail(context),
-                icon: const Icon(Icons.email_rounded),
-                label: const Text('Enviar per correu'),
-              ),
+              if (repte.tipus == TipusRepte.bingo) ...[
+                OutlinedButton.icon(
+                  onPressed: () => _obrirPdf(context),
+                  icon: const Icon(Icons.picture_as_pdf_rounded),
+                  label: const Text('Vore PDF'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _enviarEmail(context),
+                  icon: const Icon(Icons.email_rounded),
+                  label: const Text('Enviar per correu'),
+                ),
+              ],
             ],
           ),
         ],
