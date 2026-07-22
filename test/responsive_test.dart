@@ -62,6 +62,23 @@ Future<void> _pumpAt(
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test('el web conserva el zoom accessible després d’arrancar Flutter', () {
+    final index = File('web/index.html').readAsStringSync();
+    final bootstrap = File('web/flutter_bootstrap.js').readAsStringSync();
+    expect(
+      index,
+      contains(
+        'content="width=device-width, initial-scale=1.0, viewport-fit=cover"',
+      ),
+    );
+    expect(index, isNot(contains('user-scalable=no')));
+    expect(index, contains('touch-action: pinch-zoom !important'));
+    expect(
+      bootstrap,
+      contains("hostElement: document.querySelector('#flutter-host')"),
+    );
+  });
+
   testWidgets('breakpoints i contenidor funcionen en totes les resolucions', (
     tester,
   ) async {

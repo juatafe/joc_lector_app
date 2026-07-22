@@ -32,8 +32,25 @@
 
   <title>Joc Lector</title>
   <link rel="manifest" href="manifest.json?v=20260703">
+  <style>
+    html,
+    body,
+    #flutter-host {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    /* Keep Flutter gestures while allowing browser accessibility zoom. */
+    #flutter-host flutter-view {
+      touch-action: pinch-zoom !important;
+    }
+  </style>
 </head>
 <body>
+  <div id="flutter-host"></div>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
