@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,8 +35,7 @@ void main() {
     );
     expect(collectionExample.maximumPoints, 16);
     expect(
-      collectionExample.maximumPoints +
-          8 * ChallengeScoringRules.readingPoints,
+      collectionExample.maximumPoints + 8 * ChallengeScoringRules.readingPoints,
       32,
     );
     expect(bingo.lines, contains('18 punts per completar una línia'));
@@ -693,5 +693,20 @@ void main() {
     expect(find.text('Entrar al meu passaport lector'), findsOneWidget);
     expect(find.text('Gestionar lectures de la classe'), findsOneWidget);
     expect(find.text('Administrar centre'), findsOneWidget);
+  });
+
+  testWidgets('la mida base del text augmenta automàticament en mòbil', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const JocLectorApp());
+    await tester.pump();
+
+    final context = tester.element(find.text('Joc Lector'));
+    expect(MediaQuery.textScalerOf(context).scale(1), 1.15);
   });
 }

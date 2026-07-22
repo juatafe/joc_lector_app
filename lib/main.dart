@@ -64,9 +64,12 @@ class _JocLectorAppState extends State<JocLectorApp> {
       builder: (context, child) {
         final mediaQuery = MediaQuery.of(context);
         final systemScale = mediaQuery.textScaler.scale(1);
+        final mobileBaseScale = mediaQuery.size.width < 600 ? 1.15 : 1.0;
         return MediaQuery(
           data: mediaQuery.copyWith(
-            textScaler: TextScaler.linear(systemScale * _textScale),
+            textScaler: TextScaler.linear(
+              systemScale * mobileBaseScale * _textScale,
+            ),
           ),
           child: Stack(
             children: [
