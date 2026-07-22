@@ -14,7 +14,7 @@ abstract final class AccessibilityScale {
   );
 }
 
-class AccessibilityScaleControl extends StatelessWidget {
+class AccessibilityScaleControl extends StatefulWidget {
   const AccessibilityScaleControl({
     super.key,
     required this.value,
@@ -25,35 +25,57 @@ class AccessibilityScaleControl extends StatelessWidget {
   final ValueChanged<double> onChanged;
 
   @override
+  State<AccessibilityScaleControl> createState() =>
+      _AccessibilityScaleControlState();
+}
+
+class _AccessibilityScaleControlState extends State<AccessibilityScaleControl> {
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
     return Material(
       color: Theme.of(context).colorScheme.surface,
       elevation: 4,
       borderRadius: BorderRadius.circular(24),
       clipBehavior: Clip.antiAlias,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _ScaleOption(
-            label: 'A−',
-            semanticLabel: 'Text normal',
-            selected: value == AccessibilityScale.normal,
-            onTap: () => onChanged(AccessibilityScale.normal),
-          ),
-          _ScaleOption(
-            label: 'A',
-            semanticLabel: 'Text gran',
-            selected: value == AccessibilityScale.large,
-            onTap: () => onChanged(AccessibilityScale.large),
-          ),
-          _ScaleOption(
-            label: 'A+',
-            semanticLabel: 'Text molt gran',
-            selected: value == AccessibilityScale.extraLarge,
-            onTap: () => onChanged(AccessibilityScale.extraLarge),
-          ),
-        ],
-      ),
+      child: _expanded
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _option('A−', 'Text normal', AccessibilityScale.normal),
+                _option('A', 'Text gran', AccessibilityScale.large),
+                _option('A+', 'Text molt gran', AccessibilityScale.extraLarge),
+              ],
+            )
+          : Semantics(
+              button: true,
+              label: 'Canviar la mida del text',
+              child: InkWell(
+                onTap: () => setState(() => _expanded = true),
+                child: const SizedBox.square(
+                  dimension: 48,
+                  child: Center(
+                    child: Text(
+                      'A',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _option(String label, String semanticLabel, double scale) {
+    return _ScaleOption(
+      label: label,
+      semanticLabel: semanticLabel,
+      selected: widget.value == scale,
+      onTap: () {
+        widget.onChanged(scale);
+        setState(() => _expanded = false);
+      },
     );
   }
 }
