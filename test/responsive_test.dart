@@ -64,7 +64,6 @@ void main() {
 
   test('el web conserva el zoom accessible després d’arrancar Flutter', () {
     final index = File('web/index.html').readAsStringSync();
-    final bootstrap = File('web/flutter_bootstrap.js').readAsStringSync();
     expect(
       index,
       contains(
@@ -73,10 +72,7 @@ void main() {
     );
     expect(index, isNot(contains('user-scalable=no')));
     expect(index, contains('touch-action: pinch-zoom !important'));
-    expect(
-      bootstrap,
-      contains("hostElement: document.querySelector('#flutter-host')"),
-    );
+    expect(index, contains('MutationObserver(restoreAccessibleViewport)'));
   });
 
   testWidgets('breakpoints i contenidor funcionen en totes les resolucions', (
