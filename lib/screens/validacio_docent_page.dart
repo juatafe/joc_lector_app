@@ -8,6 +8,7 @@ import '../models/llibre_cataleg.dart';
 import '../models/notificacio_lectora.dart';
 import '../services/cataleg_llibres_service.dart';
 import '../services/notificacions_service.dart';
+import '../services/review_privacy_service.dart';
 import '../services/seguiment_llibres_service.dart';
 import 'vincular_llibre_cataleg_page.dart';
 
@@ -287,6 +288,63 @@ class _DetallValidacioDocentPageState extends State<DetallValidacioDocentPage> {
     Navigator.of(context).pop(llibreActualitzat);
   }
 
+  Future<void> _acceptarLectura() async {
+    if (_llibre.visiblePublicament && _llibre.ressenya.trim().isNotEmpty) {
+      final findings = ReviewPrivacyService.detect(_llibre.ressenya);
+      if (findings.isNotEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Cal revisar la ressenya'),
+            content: Text(
+              'La detecció preventiva ha trobat ${findings.join(', ')}. '
+              'No es pot publicar fins que el docent revise i corregisca el text. '
+              'Este avís automàtic no garantix l’anonimat.',
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Entés'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Confirmar publicació anònima'),
+          content: const SingleChildScrollView(
+            child: Text(
+              'Abans de publicar, confirma que has revisat personalment que:\n\n'
+              '• no apareix el nom de l’alumne;\n'
+              '• no apareix el pseudònim lector;\n'
+              '• no hi ha telèfons, correus o xarxes socials;\n'
+              '• no identifica familiars, companys o docents;\n'
+              '• no conté informació de salut, ubicació o altres dades personals;\n'
+              '• el text és adequat per a una publicació pública.\n\n'
+              'La detecció automàtica és només preventiva i no garantix l’anonimat.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel·lar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('He revisat el text'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+    await _guardarAmbValidacio(LlibreValidacio.validat);
+  }
+
   Widget _blocEvidencia({
     required String pregunta,
     required String resposta,
@@ -445,7 +503,7 @@ class _DetallValidacioDocentPageState extends State<DetallValidacioDocentPage> {
               if (mostrarVincular) const SizedBox(height: 12),
 
               FilledButton.icon(
-                onPressed: () => _guardarAmbValidacio(LlibreValidacio.validat),
+                onPressed: _acceptarLectura,
                 icon: const Icon(Icons.verified_rounded),
                 label: const Text(AppTexts.acceptarLectura),
               ),

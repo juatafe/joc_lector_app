@@ -38,19 +38,9 @@ class TeacherClassesRepository {
             const DocentAuthService().carregarClassesProfessor)();
 
     final result = reconcile(cached: cached, remote: remote);
-    final remoteIds = result.map((item) => item.serverId).toSet();
-    final removedIds = cached
-        .where((item) => !remoteIds.contains(item.serverId))
-        .map(
-          (item) =>
-              item.serverId.isEmpty ? 'local:${item.codi}' : item.serverId,
-        )
-        .toList();
     debugPrint(
       '[teacher-classes] local_before=${cached.length} '
-      'server_count=${result.length} '
-      'server_ids=${result.map((item) => item.serverId).toList()} '
-      'removed_local_ids=$removedIds',
+      'server_count=${result.length}',
     );
     await ClassesStorageService.guardarCacheDocentInstitucional(
       identity,

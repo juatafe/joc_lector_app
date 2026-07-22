@@ -104,6 +104,29 @@ class DocentAuthService {
     return AuthStorageService.eliminarSessio();
   }
 
+  Future<void> validarLectura({
+    required String lecturaId,
+    required String decisio,
+    required bool visiblePublicament,
+    String comentari = '',
+  }) async {
+    if (lecturaId.trim().isEmpty) {
+      throw const ApiClientException('No s’ha pogut identificar la lectura.');
+    }
+    final data = await client.postJson(
+      '/joc_lector/api/professor/validar_lectura',
+      autenticat: true,
+      body: {
+        'lectura_id': lecturaId.trim(),
+        'decisio': decisio,
+        'visible_publicament': visiblePublicament,
+        'publication_confirmed': visiblePublicament,
+        if (comentari.trim().isNotEmpty) 'comentari': comentari.trim(),
+      },
+    );
+    _ensureOk(data);
+  }
+
   Future<void> reenviarCredencialsClasse({
     required String codiClasse,
     String classeId = '',

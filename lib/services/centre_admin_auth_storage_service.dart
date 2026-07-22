@@ -1,20 +1,43 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/centre_admin_session.dart';
 
 class CentreAdminAuthStorageService {
+  static const _storage = FlutterSecureStorage();
   static const _key = 'joc_lector_centre_admin_session';
 
   static Future<void> guardarSessio(CentreAdminSession session) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_key, jsonEncode(session.toJson()));
+    final value = jsonEncode(session.toJson());
+    if (!kIsWeb) {
+      try {
+        await _storage.write(key: _key, value: value);
+        return;
+      } on MissingPluginException {
+        // Fallback compatible amb proves i plataformes sense plugin.
+      }
+    }
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_key, value);
   }
 
   static Future<CentreAdminSession?> carregarSessio() async {
-    final prefs = await SharedPreferences.getInstance();
-    final rawData = prefs.getString(_key);
+    String? rawData;
+    if (!kIsWeb) {
+      try {
+        rawData = await _storage.read(key: _key);
+      } on MissingPluginException {
+        // Fallback compatible amb proves i plataformes sense plugin.
+      }
+    }
+    if (rawData == null) {
+      final preferences = await SharedPreferences.getInstance();
+      rawData = preferences.getString(_key);
+    }
 
     if (rawData == null || rawData.trim().isEmpty) {
       return null;
@@ -39,7 +62,14 @@ class CentreAdminAuthStorageService {
   }
 
   static Future<void> tancarSessio() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_key);
+    if (!kIsWeb) {
+      try {
+        await _storage.delete(key: _key);
+      } on MissingPluginException {
+        // Fallback compatible amb proves i plataformes sense plugin.
+      }
+    }
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove(_key);
   }
 }

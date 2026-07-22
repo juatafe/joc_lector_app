@@ -73,6 +73,11 @@ class OdooApiService {
     return OdooSyncLecturesResult.fromJson(data);
   }
 
+  Future<void> tancarSessioAlumne(String token) async {
+    if (token.trim().isEmpty) return;
+    await _post('/joc_lector/api/alumne/logout', token: token);
+  }
+
   Future<List<Llibre>> carregarPassaport({
     required String token,
     required String appUid,

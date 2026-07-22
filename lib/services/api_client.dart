@@ -73,13 +73,8 @@ class ApiClient {
   }
 
   void _logRequest(Uri uri, Map<String, String> headers) {
-    final authorization = headers['Authorization'] ?? '';
-    final token = authorization.startsWith('Bearer ')
-        ? authorization.substring(7)
-        : '';
-    final hint = token.length > 6 ? token.substring(token.length - 6) : token;
     debugPrint(
-      '[api] GET $uri auth=${hint.isEmpty ? 'session' : 'token:...$hint'}',
+      '[api] GET ${uri.path} authenticated=${headers.containsKey('Authorization')}',
     );
   }
 

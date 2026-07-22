@@ -8,6 +8,7 @@ import '../models/llibre.dart';
 import '../services/classes_storage_service.dart';
 import '../services/llibres_storage_service.dart';
 import '../services/passaport_personal_storage_service.dart';
+import '../services/docent_auth_service.dart';
 import 'validacio_docent_page.dart';
 
 class ProfessorValidacionsPage extends StatefulWidget {
@@ -155,6 +156,41 @@ class _ProfessorValidacionsPageState extends State<ProfessorValidacionsPage> {
 
     if (llibresActualitzats == null) {
       return;
+    }
+
+    for (final actualitzat in llibresActualitzats) {
+      final anterior = info.llibres
+          .where((item) => item.clientUid == actualitzat.clientUid)
+          .firstOrNull;
+      final validationChanged =
+          anterior == null ||
+          anterior.validacio != actualitzat.validacio ||
+          anterior.visiblePublicament != actualitzat.visiblePublicament ||
+          anterior.comentariProfessor != actualitzat.comentariProfessor;
+      if (!validationChanged || actualitzat.serverId.trim().isEmpty) continue;
+
+      final decisio = switch (actualitzat.validacio) {
+        LlibreValidacio.validat => 'acceptada',
+        LlibreValidacio.calAmpliar => 'cal_completar',
+        LlibreValidacio.noValidat => 'no_acceptada',
+        _ => '',
+      };
+      if (decisio.isEmpty) continue;
+
+      try {
+        await const DocentAuthService().validarLectura(
+          lecturaId: actualitzat.serverId,
+          decisio: decisio,
+          visiblePublicament: actualitzat.visiblePublicament,
+          comentari: actualitzat.comentariProfessor,
+        );
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No s’ha pogut guardar la validació: $error')),
+        );
+        return;
+      }
     }
 
     final perAlumne = <String, List<Llibre>>{};

@@ -6,9 +6,9 @@ import '../i18n/app_texts.dart';
 import '../models/llibre.dart';
 import '../models/effective_student_session.dart';
 import '../models/odoo_sync.dart';
-import '../services/alumne_context_service.dart';
 import '../services/llibres_storage_service.dart';
 import '../services/odoo_backend_config_service.dart';
+import '../services/privacy_local_data_service.dart';
 import '../services/passaport_personal_storage_service.dart';
 import '../services/odoo_api_service.dart';
 import 'afegir_llibre_page.dart';
@@ -490,8 +490,13 @@ class _PassaportPageState extends State<PassaportPage> {
       return;
     }
 
-    await OdooBackendConfigService.netejarSessioAlumne();
-    await AlumneContextService.netejarContext();
+    final state = await OdooBackendConfigService.carregar();
+    try {
+      await OdooApiService().tancarSessioAlumne(state.alumneToken);
+    } catch (_) {
+      // La neteja local és obligatòria encara que el servidor no responga.
+    }
+    await PrivacyLocalDataService.clearStudentSessionData();
 
     if (!mounted) return;
 
