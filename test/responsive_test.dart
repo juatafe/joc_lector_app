@@ -18,6 +18,7 @@ const _viewports = <Size>[
   Size(320, 568),
   Size(360, 800),
   Size(390, 844),
+  Size(412, 915),
   Size(600, 960),
   Size(768, 1024),
   Size(1024, 768),
