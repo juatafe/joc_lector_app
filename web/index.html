@@ -32,30 +32,8 @@
 
   <title>Joc Lector</title>
   <link rel="manifest" href="manifest.json?v=20260703">
-  <style>
-    /* Flutter sets touch-action:none inline; preserve clicks and allow pinch zoom. */
-    body {
-      touch-action: pinch-zoom !important;
-    }
-  </style>
 </head>
 <body>
-  <script>
-    const accessibleViewport =
-      'width=device-width, initial-scale=1.0, viewport-fit=cover';
-
-    const restoreAccessibleViewport = () => {
-      const viewport = document.querySelector('meta[name="viewport"]');
-      if (viewport && viewport.content !== accessibleViewport) {
-        viewport.content = accessibleViewport;
-      }
-    };
-
-    new MutationObserver(restoreAccessibleViewport).observe(document.head, {
-      childList: true,
-      subtree: true,
-    });
-  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

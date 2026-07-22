@@ -71,8 +71,6 @@ void main() {
       ),
     );
     expect(index, isNot(contains('user-scalable=no')));
-    expect(index, contains('touch-action: pinch-zoom !important'));
-    expect(index, contains('MutationObserver(restoreAccessibleViewport)'));
   });
 
   testWidgets('breakpoints i contenidor funcionen en totes les resolucions', (

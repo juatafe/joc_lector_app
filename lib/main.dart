@@ -1,16 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'screens/alumne_passaport_entry_page.dart';
 import 'screens/professor_public_action_page.dart';
 import 'screens/selector_rol_page.dart';
+import 'widgets/accessibility_scale_control.dart';
 
 void main() {
   runApp(const JocLectorApp());
 }
 
-class JocLectorApp extends StatelessWidget {
+class JocLectorApp extends StatefulWidget {
   const JocLectorApp({super.key});
+
+  @override
+  State<JocLectorApp> createState() => _JocLectorAppState();
+}
+
+class _JocLectorAppState extends State<JocLectorApp> {
+  static const _textScaleKey = 'accessibility_text_scale';
+  double _textScale = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTextScale();
+  }
+
+  Future<void> _loadTextScale() async {
+    final preferences = await SharedPreferences.getInstance();
+    final savedScale = preferences.getDouble(_textScaleKey);
+    if (!mounted || savedScale == null) return;
+    setState(() => _textScale = AccessibilityScale.normalise(savedScale));
+  }
+
+  Future<void> _setTextScale(double scale) async {
+    final normalised = AccessibilityScale.normalise(scale);
+    setState(() => _textScale = normalised);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setDouble(_textScaleKey, normalised);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +61,30 @@ class JocLectorApp extends StatelessWidget {
           insetPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         ),
       ),
+      builder: (context, child) {
+        final mediaQuery = MediaQuery.of(context);
+        final systemScale = mediaQuery.textScaler.scale(1);
+        return MediaQuery(
+          data: mediaQuery.copyWith(
+            textScaler: TextScaler.linear(systemScale * _textScale),
+          ),
+          child: Stack(
+            children: [
+              if (child != null) child,
+              Positioned(
+                left: 12,
+                bottom: 12,
+                child: SafeArea(
+                  child: AccessibilityScaleControl(
+                    value: _textScale,
+                    onChanged: _setTextScale,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
       home: _initialHome(Uri.base),
     );
   }
