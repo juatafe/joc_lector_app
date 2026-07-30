@@ -46,7 +46,7 @@ class PrivacyPolicyPage extends StatelessWidget {
             const _PrivacySection(
               title: '5. Per a què s’utilitzen les dades',
               content:
-                  'Les dades educatives s’utilitzen exclusivament per a gestionar el passaport lector, registrar i revisar lectures, calcular punts i progrés, participar en reptes educatius, facilitar l’acompanyament docent, generar estadístiques internes del centre i mantindre la seguretat i el funcionament del servici.\n\nJoc Lector pot generar recomptes globals sobre els llibres registrats com a lectures validades als centres que tinguen activada esta opció. S’utilitzen per a millorar el catàleg, els reptes i el funcionament general. No s’utilitzen per a publicitat, perfilat comercial, venda de dades ni comunicacions comercials.',
+                  'Les dades educatives s’utilitzen exclusivament per a gestionar el passaport lector, registrar i revisar lectures, calcular punts i progrés, participar en reptes educatius, facilitar l’acompanyament docent, generar estadístiques internes del centre i mantindre la seguretat i el funcionament del servici.\n\nJoc Lector pot generar recomptes globals sobre els llibres registrats com a lectures validades, però només als centres que activen expressament esta opció, desactivada per defecte. Activar-la o desactivar-la no afecta les funcions educatives. Els recomptes s’utilitzen per a millorar el catàleg, els reptes i el funcionament general. No s’utilitzen per a publicitat, perfilat comercial, venda de dades ni comunicacions comercials.',
             ),
             const _PrivacySection(
               title: '6. Investigació i millora de l’aplicació',
@@ -66,12 +66,12 @@ class PrivacyPolicyPage extends StatelessWidget {
             const _PrivacySection(
               title: '9. On s’allotgen les dades i tercers tècnics',
               content:
-                  'La plataforma utilitza un servidor web, Odoo, una base de dades, còpies de seguretat i un servici de correu per al seu funcionament. Les peticions poden generar registres tècnics del servidor, com l’adreça IP, el navegador o user-agent, la ruta consultada, la data i el resultat de la petició.\n\nLa identificació contractual de l’allotjament, correu i altres possibles subencarregats correspon a la documentació de servici facilitada al centre. Esta pantalla no afirma una ubicació o absència de transferències internacionals que no haja sigut verificada contractualment.',
+                  'La plataforma utilitza un servidor web, Odoo, una base de dades, còpies de seguretat i un servici de correu per al seu funcionament. Les peticions poden generar registres tècnics del servidor, com l’adreça IP, el navegador o user-agent, la ruta consultada, la data i el resultat de la petició. Les cerques bibliogràfiques poden consultar Open Library sense incloure pseudònims, codis ni textos de l’alumnat.\n\nLa identificació contractual de l’allotjament, correu i altres possibles subencarregats correspon a la documentació de servici facilitada al centre. El centre ha de rebre esta informació abans d’activar el servici. Esta pantalla no afirma una ubicació o absència de transferències internacionals que no haja sigut verificada contractualment.',
             ),
             const _PrivacySection(
               title: '10. Quant de temps es conserven',
               content:
-                  'Les dades es conserven mentre la classe o el compte estiguen actius i durant els terminis necessaris per a prestar el servici, protegir-lo i atendre obligacions aplicables. En tancar o eliminar una classe, el centre pot sol·licitar la supressió o anonimització.\n\nEls terminis concrets de dades, còpies de seguretat i registres tècnics han de constar en la política de conservació acordada amb cada centre. No s’indica un termini automàtic que el sistema encara no puga garantir.',
+                  'Les dades es conserven mentre la classe o el compte estiguen actius i durant els terminis necessaris per a prestar el servici, protegir-lo i atendre obligacions aplicables. En tancar o eliminar una classe, el centre pot sol·licitar la supressió o anonimització. El contingut públic es pot retirar immediatament.\n\nEls terminis concrets de dades, recomptes bibliogràfics, instantànies, còpies de seguretat i registres tècnics han de constar en la política de conservació acordada amb cada centre. No s’indica un termini automàtic que el sistema encara no puga garantir. La baixa revoca primer l’accés; l’eliminació definitiva ha de respectar les dependències i les instruccions del responsable.',
             ),
             const _PrivacySection(
               title: '11. Seguretat',
