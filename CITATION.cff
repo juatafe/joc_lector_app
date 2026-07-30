@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "Si utilitzeu Joc Lector en un treball acadèmic o professional, us agrairem que el citeu."
+title: "Joc Lector: aplicació Flutter"
+type: software
+authors:
+  - family-names: "Talens Felis"
+    given-names: "Juan Bautista"
+version: "1.0.0"
+date-released: "2026-07-30"
+license: "GPL-3.0-only"
+repository-code: "https://github.com/juatafe/joc_lector_app"
+abstract: "Aplicació educativa Flutter per a la gestió del passaport lector, lectures, ressenyes, punts i reptes."

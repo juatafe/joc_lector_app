@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../i18n/app_texts.dart';
 import '../services/auth_storage_service.dart';
 import '../widgets/role_card.dart';
+import 'about_page.dart';
 import 'alumne_passaport_entry_page.dart';
 import 'centre_access_page.dart';
 import 'docent_login_page.dart';
@@ -61,6 +62,19 @@ class SelectorRolPage extends StatelessWidget {
                                     },
                                     icon: const Icon(Icons.privacy_tip_rounded),
                                     label: const Text(AppTexts.privacyObrir),
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) => const AboutPage(),
+                                        ),
+                                      );
+                                    },
+                                    icon: const Icon(
+                                      Icons.info_outline_rounded,
+                                    ),
+                                    label: const Text('Quant a Joc Lector'),
                                   ),
                                   const SizedBox(height: 22),
                                   const _Peu(),

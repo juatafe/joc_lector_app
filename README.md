@@ -23,3 +23,13 @@ base perquè el manifest, el bootstrap i la resta d'actius es resolguen bé:
 ```sh
 flutter build web --release --base-href /lectures/app/
 ```
+
+## Autoria i llicència
+
+Copyright © 2026 Juan Bautista Talens Felis.
+
+Juan Bautista Talens Felis ha concebut, dirigit, integrat, revisat i validat el projecte amb assistència auxiliar de ferramentes d’intel·ligència artificial. El codi original de l’aplicació Flutter es distribuïx sota `GPL-3.0-only`; consulteu `LICENSE`.
+
+## Com citar Joc Lector
+
+Si utilitzeu Joc Lector en un treball acadèmic o professional, us agrairem que el citeu d’acord amb `CITATION.cff`. Aquesta és una petició recomanada de reconeixement acadèmic i no una condició ni una restricció addicional de la GNU GPL.
